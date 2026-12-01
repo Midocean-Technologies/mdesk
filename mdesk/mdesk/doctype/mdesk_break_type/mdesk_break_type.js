@@ -1,0 +1,8 @@
+// Copyright (c) 2026, Midocean and contributors
+// For license information, please see license.txt
+
+// frappe.ui.form.on("mDesk Break Type", {
+// 	refresh(frm) {
+
+// 	},
+// });

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mDesk</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2.5" y="4" width="19" height="12.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="2" />
+          <rect x="10.5" y="16.5" width="3" height="2.5" fill="currentColor" />
+          <rect x="7" y="19" width="10" height="1.8" rx="0.9" fill="currentColor" />
+          <circle cx="12" cy="10.2" r="2.4" class="logo-dot" />
+        </svg>
+        <span>mDesk</span>
+      </div>
+      <span id="badge" class="badge" hidden></span>
+    </header>
+
+    <!-- 1. Enrol -->
+    <main id="screen-enrol" class="screen" hidden>
+      <h1>Connect this computer</h1>
+      <p class="muted">
+        Open mDesk on your company's site, choose <b>Add this computer</b>, and enter the code it shows.
+      </p>
+      <form id="enrol-form" autocomplete="off">
+        <label>Company address
+          <input id="server-url" type="text" placeholder="https://erp.example.com" spellcheck="false" required />
+        </label>
+        <label>Code
+          <input id="code" type="text" placeholder="ABCD-2345" spellcheck="false" maxlength="20" required />
+        </label>
+        <button id="enrol-btn" class="btn primary wide" type="submit">Connect</button>
+      </form>
+      <p id="enrol-error" class="error" hidden></p>
+    </main>
+
+    <!-- 2. Policy -->
+    <main id="screen-policy" class="screen" hidden>
+      <h1>Monitoring policy</h1>
+      <p class="muted">Please read and accept before your first check-in.</p>
+      <div id="policy-text" class="policy"></div>
+      <button id="accept-btn" class="btn primary wide">I accept</button>
+      <p id="policy-error" class="error" hidden></p>
+    </main>
+
+    <!-- 3. Main -->
+    <main id="screen-main" class="screen" hidden>
+      <div class="who">
+        <div id="employee-name" class="name"></div>
+        <div id="shift-line" class="muted small"></div>
+      </div>
+
+      <div id="banners"></div>
+
+      <section class="timer-card">
+        <div class="muted small">Worked today</div>
+        <div id="timer" class="timer">0:00:00</div>
+        <div id="times-line" class="muted small"></div>
+        <div id="break-line" class="break-line" hidden></div>
+      </section>
+
+      <section id="actions" class="actions"></section>
+      <section id="break-picker" class="break-picker" hidden>
+        <div class="muted small">Choose a break</div>
+        <div id="break-list" class="break-list"></div>
+        <button id="break-cancel" class="btn ghost wide">Cancel</button>
+      </section>
+
+      <p id="notice" class="notice" hidden></p>
+    </main>
+
+    <footer class="foot">
+      <span id="foot-device"></span>
+      <span id="foot-sync"></span>
+    </footer>
+  </body>
+</html>

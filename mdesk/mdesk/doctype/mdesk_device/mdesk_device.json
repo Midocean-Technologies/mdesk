@@ -1,0 +1,294 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "MDEV-.#####",
+ "creation": "2026-12-01 12:07:00.031013",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "ownership",
+  "status",
+  "column_break_dev",
+  "hostname",
+  "os",
+  "os_version",
+  "agent_version",
+  "session_type",
+  "health_section",
+  "last_seen",
+  "last_ip",
+  "tracking",
+  "monitoring_ok",
+  "monitoring_issues",
+  "column_break_health",
+  "current_app",
+  "current_domain",
+  "current_title",
+  "idle_seconds",
+  "clock_skew_seconds",
+  "queued_items",
+  "enrolment_section",
+  "enrollment_expires",
+  "enrolled_on",
+  "policy_accepted_on",
+  "column_break_enrol",
+  "machine_id",
+  "enrollment_code_hash",
+  "device_secret"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee name",
+   "read_only": 1
+  },
+  {
+   "default": "Company",
+   "description": "Personal devices are tracked only between check-in and check-out.",
+   "fieldname": "ownership",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ownership",
+   "options": "Company\nPersonal"
+  },
+  {
+   "default": "Waiting for Agent",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Waiting for Agent\nPending Approval\nApproved\nBlocked",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_dev",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hostname",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Computer name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "os",
+   "fieldtype": "Data",
+   "label": "Operating system",
+   "read_only": 1
+  },
+  {
+   "fieldname": "os_version",
+   "fieldtype": "Data",
+   "label": "OS version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "agent_version",
+   "fieldtype": "Data",
+   "label": "Agent version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "session_type",
+   "fieldtype": "Data",
+   "label": "Session type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "health_section",
+   "fieldtype": "Section Break",
+   "label": "Health"
+  },
+  {
+   "fieldname": "last_seen",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Last seen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_ip",
+   "fieldtype": "Data",
+   "label": "Last IP",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "tracking",
+   "fieldtype": "Check",
+   "label": "Tracking now",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "monitoring_ok",
+   "fieldtype": "Check",
+   "label": "Monitoring working",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monitoring_issues",
+   "fieldtype": "Small Text",
+   "label": "Monitoring issues",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_health",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "current_app",
+   "fieldtype": "Data",
+   "label": "Current app",
+   "read_only": 1
+  },
+  {
+   "fieldname": "current_domain",
+   "fieldtype": "Data",
+   "label": "Current website",
+   "read_only": 1
+  },
+  {
+   "fieldname": "current_title",
+   "fieldtype": "Data",
+   "label": "Current window",
+   "length": 255,
+   "read_only": 1
+  },
+  {
+   "fieldname": "idle_seconds",
+   "fieldtype": "Int",
+   "label": "Idle (seconds)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "clock_skew_seconds",
+   "fieldtype": "Float",
+   "label": "Clock difference (seconds)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "queued_items",
+   "fieldtype": "Int",
+   "label": "Waiting to upload",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "enrolment_section",
+   "fieldtype": "Section Break",
+   "label": "Enrolment"
+  },
+  {
+   "fieldname": "enrollment_expires",
+   "fieldtype": "Datetime",
+   "label": "Enrolment code expires",
+   "read_only": 1
+  },
+  {
+   "fieldname": "enrolled_on",
+   "fieldtype": "Datetime",
+   "label": "Enrolled on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "policy_accepted_on",
+   "fieldtype": "Datetime",
+   "label": "Policy accepted on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_enrol",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "machine_id",
+   "fieldtype": "Data",
+   "label": "Machine id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "enrollment_code_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Enrolment code hash",
+   "read_only": 1
+  },
+  {
+   "fieldname": "device_secret",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "Device secret",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-01 12:07:00.031013",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mDesk Device",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Employee"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "hostname"
+}

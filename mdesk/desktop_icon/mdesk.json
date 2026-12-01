@@ -1,0 +1,21 @@
+{
+ "app": "mdesk",
+ "bg_color": "gray",
+ "creation": "2026-12-01 12:17:00.869430",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 0,
+ "label": "mDesk",
+ "link": "/desk/mdesk",
+ "link_type": "External",
+ "logo_url": "/assets/mdesk/images/mdesk-logo.svg",
+ "modified": "2026-12-01 12:17:00.869430",
+ "modified_by": "Administrator",
+ "name": "mDesk",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}

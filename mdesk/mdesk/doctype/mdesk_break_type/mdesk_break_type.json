@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:break_name",
+ "creation": "2026-12-01 12:06:59.727570",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "break_name",
+  "enabled",
+  "max_minutes",
+  "times_per_day",
+  "paid",
+  "column_break_win",
+  "window_start",
+  "window_end",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "break_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Break name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "default": "30",
+   "fieldname": "max_minutes",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Max minutes",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "times_per_day",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Times per day"
+  },
+  {
+   "default": "0",
+   "fieldname": "paid",
+   "fieldtype": "Check",
+   "label": "Paid break"
+  },
+  {
+   "fieldname": "column_break_win",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "window_start",
+   "fieldtype": "Time",
+   "in_list_view": 1,
+   "label": "Allowed from"
+  },
+  {
+   "fieldname": "window_end",
+   "fieldtype": "Time",
+   "in_list_view": 1,
+   "label": "Allowed until"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-01 12:06:59.727570",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mDesk Break Type",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

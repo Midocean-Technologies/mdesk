@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  mDesk LaunchAgent template (not installed by the build).
+  The installer (P3) copies it to /Library/LaunchAgents/ (root-owned, so a standard user can't edit
+  it) and loads it for each user session. KeepAlive restarts the agent if it is killed.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.mdesk.agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/mDesk.app/Contents/MacOS/mdesk-agent</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+</dict>
+</plist>

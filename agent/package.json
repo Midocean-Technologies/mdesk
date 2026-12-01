@@ -1,0 +1,16 @@
+{
+  "name": "mdesk-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "mDesk desktop agent (Tauri 2)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:debug": "tauri build --debug --bundles app",
+    "icons": "tauri icon dev/icon-source.png -o src-tauri/icons"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

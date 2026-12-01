@@ -1,0 +1,246 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "creation": "2026-12-01 12:06:59.450247",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "monitoring_section",
+  "enabled",
+  "tracking_mode",
+  "pause_on_breaks",
+  "column_break_mon",
+  "idle_threshold_minutes",
+  "capture_titles",
+  "capture_domains",
+  "screenshots_section",
+  "screenshot_interval_minutes",
+  "blur_screenshots",
+  "column_break_shots",
+  "screenshot_retention_days",
+  "activity_retention_days",
+  "self_view_section",
+  "employee_can_see_timeline",
+  "column_break_self",
+  "employee_can_see_screenshots",
+  "attendance_section",
+  "network_mode",
+  "wfh_allows_anywhere",
+  "require_shift",
+  "column_break_att",
+  "block_if_monitoring_unavailable",
+  "offline_alert_minutes",
+  "auto_check_out_offline_minutes",
+  "devices_section",
+  "require_device_approval",
+  "policy_section",
+  "policy_text"
+ ],
+ "fields": [
+  {
+   "fieldname": "monitoring_section",
+   "fieldtype": "Section Break",
+   "label": "Monitoring"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable mDesk"
+  },
+  {
+   "default": "Check-in to Check-out",
+   "description": "When activity and screenshots are recorded. Personal devices always use Check-in to Check-out.",
+   "fieldname": "tracking_mode",
+   "fieldtype": "Select",
+   "label": "Tracking window",
+   "options": "Check-in to Check-out\nShift Hours\nAlways"
+  },
+  {
+   "default": "1",
+   "fieldname": "pause_on_breaks",
+   "fieldtype": "Check",
+   "label": "Pause tracking during breaks"
+  },
+  {
+   "fieldname": "column_break_mon",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "5",
+   "fieldname": "idle_threshold_minutes",
+   "fieldtype": "Int",
+   "label": "Idle after (minutes without input)"
+  },
+  {
+   "default": "1",
+   "fieldname": "capture_titles",
+   "fieldtype": "Check",
+   "label": "Record window titles"
+  },
+  {
+   "default": "1",
+   "fieldname": "capture_domains",
+   "fieldtype": "Check",
+   "label": "Record website domains"
+  },
+  {
+   "fieldname": "screenshots_section",
+   "fieldtype": "Section Break",
+   "label": "Screenshots"
+  },
+  {
+   "default": "10",
+   "description": "0 turns screenshots off.",
+   "fieldname": "screenshot_interval_minutes",
+   "fieldtype": "Int",
+   "label": "Screenshot every (minutes)"
+  },
+  {
+   "default": "0",
+   "fieldname": "blur_screenshots",
+   "fieldtype": "Check",
+   "label": "Blur screenshots"
+  },
+  {
+   "fieldname": "column_break_shots",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "description": "Older screenshots are deleted every night, except those marked Keep.",
+   "fieldname": "screenshot_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep screenshots for (days)"
+  },
+  {
+   "default": "90",
+   "description": "App and website details older than this are deleted. Daily totals are kept.",
+   "fieldname": "activity_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep activity details for (days)"
+  },
+  {
+   "fieldname": "self_view_section",
+   "fieldtype": "Section Break",
+   "label": "Employee self view"
+  },
+  {
+   "default": "1",
+   "fieldname": "employee_can_see_timeline",
+   "fieldtype": "Check",
+   "label": "Employees can see their own timeline"
+  },
+  {
+   "fieldname": "column_break_self",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "employee_can_see_screenshots",
+   "fieldtype": "Check",
+   "label": "Employees can see their own screenshots"
+  },
+  {
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Check-in rules"
+  },
+  {
+   "default": "Office Networks",
+   "fieldname": "network_mode",
+   "fieldtype": "Select",
+   "label": "Allowed networks",
+   "options": "Office Networks\nAnywhere"
+  },
+  {
+   "default": "1",
+   "fieldname": "wfh_allows_anywhere",
+   "fieldtype": "Check",
+   "label": "Approved Work From Home request allows any network"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_shift",
+   "fieldtype": "Check",
+   "label": "Check-in needs a shift"
+  },
+  {
+   "fieldname": "column_break_att",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "For example, screen recording permission is off or Ubuntu runs on Wayland.",
+   "fieldname": "block_if_monitoring_unavailable",
+   "fieldtype": "Check",
+   "label": "Block check-in when monitoring can't work"
+  },
+  {
+   "default": "10",
+   "fieldname": "offline_alert_minutes",
+   "fieldtype": "Int",
+   "label": "Alert when the agent is offline for (minutes)"
+  },
+  {
+   "default": "0",
+   "description": "0 = never.",
+   "fieldname": "auto_check_out_offline_minutes",
+   "fieldtype": "Int",
+   "label": "Check out automatically after offline for (minutes)"
+  },
+  {
+   "fieldname": "devices_section",
+   "fieldtype": "Section Break",
+   "label": "Devices"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_device_approval",
+   "fieldtype": "Check",
+   "label": "New devices need admin approval"
+  },
+  {
+   "fieldname": "policy_section",
+   "fieldtype": "Section Break",
+   "label": "Monitoring policy"
+  },
+  {
+   "description": "Employees must accept this in the agent before their first check-in.",
+   "fieldname": "policy_text",
+   "fieldtype": "Text Editor",
+   "label": "Policy shown to employees"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-01 12:06:59.450247",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mDesk Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "mDesk Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

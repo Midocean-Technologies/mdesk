@@ -279,3 +279,37 @@ app_license = "gpl-3.0"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# mDesk ------------------------------------------------------------------------------------------
+
+required_apps = ["erpnext", "hrms"]
+
+app_include_js = "mdesk.bundle.js"
+app_include_css = "mdesk.bundle.css"
+
+after_install = "mdesk.setup.install.after_install"
+after_migrate = "mdesk.setup.install.after_migrate"
+
+permission_query_conditions = {
+	"mDesk Work Day": "mdesk.services.access.work_day_query",
+	"mDesk Activity Log": "mdesk.services.access.activity_log_query",
+	"mDesk Screenshot": "mdesk.services.access.screenshot_query",
+	"mDesk Device": "mdesk.services.access.device_query",
+	"mDesk Agent Event": "mdesk.services.access.agent_event_query",
+}
+
+has_permission = {
+	"mDesk Work Day": "mdesk.services.access.has_permission",
+	"mDesk Activity Log": "mdesk.services.access.has_permission",
+	"mDesk Screenshot": "mdesk.services.access.has_permission",
+	"mDesk Device": "mdesk.services.access.has_permission",
+	"mDesk Agent Event": "mdesk.services.access.has_permission",
+}
+
+scheduler_events = {
+	"cron": {
+		"*/5 * * * *": ["mdesk.services.jobs.check_offline"],
+		"*/15 * * * *": ["mdesk.services.jobs.auto_check_out"],
+	},
+	"daily": ["mdesk.services.jobs.purge_old_data"],
+}

@@ -1,0 +1,401 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "format:{employee}-{date}",
+ "creation": "2026-12-01 12:07:00.322152",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "department",
+  "company",
+  "column_break_head",
+  "date",
+  "status",
+  "shift_type",
+  "shift_start",
+  "shift_end",
+  "attendance_section",
+  "check_in",
+  "check_in_ip",
+  "check_in_device",
+  "column_break_out",
+  "check_out",
+  "check_out_ip",
+  "check_out_device",
+  "column_break_flags",
+  "late_entry",
+  "early_exit",
+  "break_overrun",
+  "auto_checked_out",
+  "work_from_home",
+  "breaks_section",
+  "breaks",
+  "time_section",
+  "time_at_work",
+  "break_time",
+  "active_time",
+  "idle_time",
+  "offline_time",
+  "column_break_prod",
+  "productive_time",
+  "unproductive_time",
+  "neutral_time",
+  "outside_work_time",
+  "column_break_pct",
+  "activity_pct",
+  "productivity_pct",
+  "screenshot_count",
+  "last_activity",
+  "offline_alerted"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Date",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Not Checked In",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Not Checked In\nWorking\nOn Break\nChecked Out",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shift_type",
+   "fieldtype": "Link",
+   "label": "Shift",
+   "options": "Shift Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shift_start",
+   "fieldtype": "Datetime",
+   "label": "Shift start",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shift_end",
+   "fieldtype": "Datetime",
+   "label": "Shift end",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance"
+  },
+  {
+   "fieldname": "check_in",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Check-in",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_in_ip",
+   "fieldtype": "Data",
+   "label": "Check-in IP",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_in_device",
+   "fieldtype": "Link",
+   "label": "Check-in device",
+   "options": "mDesk Device",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_out",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "check_out",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Check-out",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_out_ip",
+   "fieldtype": "Data",
+   "label": "Check-out IP",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_out_device",
+   "fieldtype": "Link",
+   "label": "Check-out device",
+   "options": "mDesk Device",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_flags",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "late_entry",
+   "fieldtype": "Check",
+   "label": "Late entry",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "early_exit",
+   "fieldtype": "Check",
+   "label": "Early exit",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "break_overrun",
+   "fieldtype": "Check",
+   "label": "Break over limit",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_checked_out",
+   "fieldtype": "Check",
+   "label": "Checked out automatically",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "work_from_home",
+   "fieldtype": "Check",
+   "label": "Work from home (any network)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "breaks_section",
+   "fieldtype": "Section Break",
+   "label": "Breaks"
+  },
+  {
+   "fieldname": "breaks",
+   "fieldtype": "Table",
+   "label": "Breaks",
+   "options": "mDesk Work Day Break",
+   "read_only": 1
+  },
+  {
+   "fieldname": "time_section",
+   "fieldtype": "Section Break",
+   "label": "Time"
+  },
+  {
+   "fieldname": "time_at_work",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "in_list_view": 1,
+   "label": "Time at work",
+   "read_only": 1
+  },
+  {
+   "fieldname": "break_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Break time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "active_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Active time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "idle_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Idle time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "offline_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Offline time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_prod",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "productive_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Productive",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unproductive_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Unproductive",
+   "read_only": 1
+  },
+  {
+   "fieldname": "neutral_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Neutral",
+   "read_only": 1
+  },
+  {
+   "fieldname": "outside_work_time",
+   "fieldtype": "Duration",
+   "hide_days": 1,
+   "hide_seconds": 1,
+   "label": "Outside work time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_pct",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "activity_pct",
+   "fieldtype": "Percent",
+   "label": "Activity %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "productivity_pct",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Productivity %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "screenshot_count",
+   "fieldtype": "Int",
+   "label": "Screenshots",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_activity",
+   "fieldtype": "Datetime",
+   "label": "Last activity",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "offline_alerted",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Offline alert sent",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-01 12:07:00.322152",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mDesk Work Day",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Admin"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Employee"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "date",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name"
+}

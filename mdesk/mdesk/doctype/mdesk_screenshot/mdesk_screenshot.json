@@ -1,0 +1,204 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "hash",
+ "creation": "2026-12-01 12:07:00.810298",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "device",
+  "work_day",
+  "date",
+  "taken_at",
+  "monitor",
+  "column_break_shot",
+  "app",
+  "title",
+  "domain",
+  "activity_pct",
+  "category",
+  "keep",
+  "blurred",
+  "image_section",
+  "image",
+  "thumbnail"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "mDesk Device",
+   "read_only": 1
+  },
+  {
+   "fieldname": "work_day",
+   "fieldtype": "Link",
+   "label": "Work day",
+   "options": "mDesk Work Day",
+   "read_only": 1
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "taken_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Taken at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monitor",
+   "fieldtype": "Int",
+   "label": "Monitor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_shot",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "app",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "App",
+   "read_only": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Window title",
+   "length": 255,
+   "read_only": 1
+  },
+  {
+   "fieldname": "domain",
+   "fieldtype": "Data",
+   "label": "Website",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activity_pct",
+   "fieldtype": "Percent",
+   "label": "Activity %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "Productive\nUnproductive\nNeutral\nUncategorised",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Kept screenshots are not deleted automatically.",
+   "fieldname": "keep",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Keep"
+  },
+  {
+   "default": "0",
+   "fieldname": "blurred",
+   "fieldtype": "Check",
+   "label": "Blurred",
+   "read_only": 1
+  },
+  {
+   "fieldname": "image_section",
+   "fieldtype": "Section Break",
+   "label": "Image"
+  },
+  {
+   "fieldname": "image",
+   "fieldtype": "Attach Image",
+   "label": "Screenshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "thumbnail",
+   "fieldtype": "Attach Image",
+   "hidden": 1,
+   "label": "Thumbnail",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "image_field": "thumbnail",
+ "in_create": 1,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-01 12:07:00.810298",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mDesk Screenshot",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "mDesk Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Employee"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "taken_at",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name"
+}

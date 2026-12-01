@@ -1,0 +1,76 @@
+# mDesk — plan and status
+
+## Current status (2026-12-01)
+
+**v1 development started (P0 + P1 + most of P2 built).** Nothing committed beyond the generated
+"Initialize App" commit; branch `feat/mdesk-v1`. Not installed on `f16.localhost`.
+
+| Area | Status |
+|---|---|
+| Server: DocTypes, settings (global + per-employee), Frappe HR custom fields | ✅ built, tested |
+| Check-in / breaks / check-out with IP rules, shift rules, WFH requests, Employee Checkin | ✅ built, tested |
+| Device enrolment (codes), approval, HMAC-signed agent API, heartbeats, events | ✅ built, tested, verified over HTTP |
+| Activity ingest, app/website rules (employee > department > everyone), reclassification | ✅ built, tested |
+| Screenshots: upload, thumbnail, blur, private files, 7-day retention, Keep, delete | ✅ built, tested |
+| Jobs: offline alert, auto check-out (offline / forgot), retention | ✅ built, tested (scheduler not running on the dev site) |
+| Desk: Live Board, Day View, Screenshots, Attendance Register, Productivity report, workspace, side panel | ✅ built, checked in browser |
+| Demo data generator | ✅ `mdesk.setup.demo.make_demo` / `refresh_live` |
+| Desktop agent (Tauri): macOS | ✅ built; unit tests + e2e against mock **and** the real server |
+| Desktop agent: Windows, Ubuntu | ⚠️ code written behind `cfg`, never compiled |
+| Installers, signing, auto-update, tamper watchdog | ❌ P3 |
+
+Tests: `bench --site mdesk-test.localhost run-tests --app mdesk` — 35 passing. Agent: `cargo test` — 22 passing.
+
+## Next step
+
+1. Owner reviews the product on `http://mdesk-test.localhost:8004` (logins in
+   `setup-logs/mdesk/mdesk-test-demo-users.txt`) and the agent window.
+2. Owner decides what to change, then P3 (hardening + installers) or the remaining P2 items.
+
+---
+
+## Scope (approved 2026-12-01)
+
+Requirements from the owner:
+
+1. Check-in, check-out, lunch break management with IP restriction and shift timing.
+2. Desktop monitoring: active hours, idle hours, hours spent.
+3. Employees must not stop or manipulate the app; control by admin only.
+4. Productive, unproductive and neutral hours.
+
+Out of scope: keystroke logging, webcam photos, stealth mode, mobile apps, reading email/chat
+content, payroll (Frappe HR does it).
+
+### Measures
+
+| Measure | Meaning |
+|---|---|
+| Time at work | check-in → check-out, minus breaks |
+| Active time | the computer is in use (input within the idle limit) |
+| Idle time | checked in, computer on, no input longer than the idle limit (default 5 min) |
+| Offline time | checked in but no activity received (PC off, no network, agent stopped) |
+| Productive / Unproductive / Neutral | active time by app or website category |
+| Activity % | active ÷ time at work |
+| Productivity % | productive ÷ active |
+
+### Phases
+
+| Phase | Delivers | Status |
+|---|---|---|
+| P0 Setup | app repo, test site, agent API contract, agent spike on macOS | ✅ |
+| P1 Attendance | policies, networks, break types, enrolment + heartbeat, check-in/break/out rules, Employee Checkin, agent window, attendance register | ✅ |
+| P2 Monitoring | activity, idle/offline, screenshots + retention, app/website rules, daily totals, live board, day view, screenshot manager, productivity report, employee self view | ✅ (see open items) |
+| P3 Tamper-proofing & rollout | system service + watchdog, admin uninstall codes, signed installers (.pkg/.msi/.deb), MDM/GPO guide, auto-update, Windows + Ubuntu builds, pilot, install on f16 after backup | ❌ |
+| Later (propose only) | idle-time reclaim with approval, mouse-jiggler detection, browser extension for exact URLs, time to ERPNext Timesheets, SaaS plan limits | — |
+
+### Open items in P2
+- Admin "reopen day" / manual corrections of check-in and check-out.
+- Number cards on the workspace (checked in now, late today, offline now).
+- Employee self view checked in the browser as an employee user (covered by tests only).
+- Screenshot view audit log ("who viewed which screenshot").
+
+### P3 notes
+- macOS: LaunchAgent (KeepAlive) + LaunchDaemon watchdog; MDM PPPC profile for Screen Recording.
+- Windows: service as LocalSystem launching the agent in the user session; MSI for Intune/GPO.
+- Ubuntu: systemd unit; force the Xorg session on company machines.
+- Code signing: Apple Developer ID + notarisation; Windows signing certificate.

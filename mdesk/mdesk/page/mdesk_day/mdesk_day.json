@@ -1,0 +1,32 @@
+{
+ "content": null,
+ "creation": "2026-12-01 12:17:00.570448",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-01 12:17:00.570448",
+ "modified_by": "Administrator",
+ "module": "mDesk",
+ "name": "mdesk-day",
+ "owner": "Administrator",
+ "page_name": "mdesk-day",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "mDesk Admin"
+  },
+  {
+   "role": "mDesk Manager"
+  },
+  {
+   "role": "Employee"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Day View"
+}

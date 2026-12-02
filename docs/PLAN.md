@@ -2,9 +2,10 @@
 
 ## Current status (2026-12-01)
 
-**v0.1.0 on GitHub** (`Midocean-Technologies/mdesk`, branch `main`, public). Release workflow ready;
-no release tagged yet. Windows and Ubuntu agents not yet run on real machines. Not installed on
-`f16.localhost`.
+**v0.1.0 released** (pre-release) on GitHub: `Midocean-Technologies/mdesk`, tag `v0.1.0`, with the
+universal macOS dmg, Windows exe + msi, Ubuntu deb, app package and checksums. CI is green on macOS,
+Windows and Ubuntu (build, unit tests, clippy, installers). Windows and Ubuntu agents have not yet
+been run interactively on a real machine. Not installed on `f16.localhost`.
 
 | Area | Status |
 |---|---|

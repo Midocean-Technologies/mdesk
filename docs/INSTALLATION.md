@@ -255,7 +255,7 @@ Agents: install the new version over the old one (connection details are kept).
 - macOS: quit is not offered — an admin removes `/Library/LaunchAgents/app.mdesk.agent.plist`,
   logs out, deletes `/Applications/mDesk.app` and `~/Library/Application Support/app.mdesk.agent`.
 - Windows: *Settings → Apps → mDesk → Uninstall* (needs an administrator).
-- Ubuntu: `sudo apt remove mdesk`.
+- Ubuntu: `sudo apt remove m-desk` (the Debian package is named `m-desk`).
 - Then **Block** the device in mDesk so a copy of its secret can't be reused.
 
 **App** (deletes all mDesk data — work days, activity, screenshots, devices):

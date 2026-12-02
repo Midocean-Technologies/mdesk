@@ -151,7 +151,7 @@ pre-approved with an MDM PPPC profile (P3).
 
 ## Status per OS
 
-✅ done · ⚠️ partly · ❌ not yet. "Compiled" = built from this Mac; "Run-tested" = executed.
+✅ done · ⚠️ partly · ❌ not yet. "Compiled" and "Unit tests" = on this Mac or on GitHub CI; "Run-tested" = the agent actually ran against a server.
 
 | | macOS | Windows | Ubuntu (X11) |
 |---|---|---|---|
@@ -162,10 +162,10 @@ pre-approved with an MDM PPPC profile (P3).
 | Session lock events | ❌ TODO | ✅ | ❌ TODO |
 | Autostart for all users | ⚠️ LaunchAgent template, not installed | ✅ HKLM Run (NSIS + MSI) | ✅ /etc/xdg/autostart |
 | Watchdog / service | ❌ P3 | ❌ P3 (SYSTEM service) | ❌ P3 (systemd) |
-| Compiled | ✅ | ✅ check + clippy + linked `.exe` (x86_64-pc-windows-gnu) | ⚠️ `os/` module only (x86_64-unknown-linux-gnu); full app in CI / Docker |
-| Unit tests run | ✅ 24 | ❌ (CI) | ❌ (CI / Docker) |
-| Run-tested end to end | ✅ `dev/e2e.sh` (mock server) | ❌ | ❌ blocked: Docker Desktop couldn't pull images |
-| Installer built | ✅ `.app` (debug) | ❌ CI (NSIS + MSI) | ❌ CI / Docker (`.deb`) |
+| Compiled | ✅ | ✅ GitHub CI (MSVC) + local cross-check | ✅ GitHub CI (Ubuntu 24.04) |
+| Unit tests run | ✅ 24 | ✅ GitHub CI | ✅ GitHub CI |
+| Run-tested end to end | ✅ mock server + real server | ❌ not yet on a real PC | ❌ not yet on a real machine |
+| Installer built | ✅ universal `.dmg` (release v0.1.0) | ✅ `.exe` + `.msi` (release v0.1.0) | ✅ `.deb` (release v0.1.0) |
 
 ## CI
 

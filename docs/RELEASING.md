@@ -2,7 +2,8 @@
 
 A release is a Git tag (`v0.1.0`) plus a GitHub Release with the desktop agent installers for every
 operating system, a package of the Frappe app, release notes and checksums. GitHub Actions builds
-everything; you review the draft and publish it.
+everything and publishes the release when every file is attached. Versions `0.x` and versions with
+a suffix (`1.2.0-rc.1`) are published as a **pre-release**.
 
 Repository: `https://github.com/Midocean-Technologies/mdesk` (default branch `main`).
 
@@ -54,11 +55,13 @@ The release notes are the matching section of [CHANGELOG.md](../CHANGELOG.md) pl
 5. **Wait for the *Release* workflow** (GitHub → Actions → Release, about 15–25 minutes). It:
    - checks that the tag matches every version file and that CHANGELOG.md has the section — it
      stops early if not;
-   - creates a **draft** release with the notes;
+   - creates a draft release with the notes (hidden until it is published);
    - builds the macOS, Windows and Ubuntu installers and attaches them;
-   - packages the Frappe app and adds `SHA256SUMS.txt`.
+   - packages the Frappe app and adds `SHA256SUMS.txt`;
+   - **publishes** the release (pre-release for `0.x`). If any installer fails, the release stays a
+     draft and nothing is published.
 
-6. **Publish.** GitHub → Releases → open the draft → check the files → **Publish release**.
+6. **Check** GitHub → Releases: the files are there and download. Edit the notes if needed.
 
 7. **Update sites.** Frappe Cloud: deploy the bench group with the new commit and update the site.
    Self-hosted: see [INSTALLATION.md → Upgrade](INSTALLATION.md#6-upgrade).
@@ -67,7 +70,7 @@ The release notes are the matching section of [CHANGELOG.md](../CHANGELOG.md) pl
 
 If a build fails for a reason outside the code (a runner problem), run the workflow again from
 GitHub → Actions → Release → *Run workflow*, with the same tag. Files in the draft are replaced.
-If the code must change, delete the tag and the draft, fix, and tag again.
+If the code must change, delete the tag and the release, fix, and tag again.
 
 ## Code signing (not configured yet)
 

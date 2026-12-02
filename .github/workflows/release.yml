@@ -2,8 +2,8 @@ name: Release
 
 # Push a tag like v0.1.0 (after `python3 scripts/release.py bump 0.1.0` and a CHANGELOG section)
 # → builds the desktop agent installers for macOS, Windows and Ubuntu, packages the Frappe app,
-# and attaches everything to a *draft* GitHub Release with notes from CHANGELOG.md and checksums.
-# Review the draft on GitHub, then press "Publish release". See docs/RELEASING.md.
+# attaches everything to a GitHub Release with notes from CHANGELOG.md and checksums, and publishes
+# it once every file is there (0.x and -suffix versions as a pre-release). See docs/RELEASING.md.
 on:
   push:
     tags: ["v*.*.*"]
@@ -87,16 +87,20 @@ jobs:
 
       - name: Ubuntu build dependencies
         if: runner.os == 'Linux'
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          set -o pipefail
+          # ubuntu-24.04 runners can spend many minutes rebuilding the man-db index after installs.
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get update -q 2>&1 | tee apt.log
+          sudo apt-get install -y -q -o Dpkg::Use-Pty=0 --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
             libxdo-dev libssl-dev pkg-config \
             libpipewire-0.3-dev libspa-0.2-dev libclang-dev clang \
-            libxcb1-dev libxcb-randr0-dev libxrandr-dev libdbus-1-dev libgbm-dev libegl-dev libwayland-dev
+            libxcb1-dev libxcb-randr0-dev libxrandr-dev libdbus-1-dev libgbm-dev libegl-dev libwayland-dev \
+            2>&1 | tee -a apt.log
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -132,7 +136,7 @@ jobs:
         shell: bash
         run: |
           # Annotations are public on public repos (logs need a GitHub login): show the tail.
-          for f in build.log; do
+          for f in apt.log build.log; do
             [ -f "$f" ] || continue
             msg=$(tail -n 25 "$f" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS="%0A"} {print}')
             echo "::error title=Build failed (${{ runner.os }})::${msg}"
@@ -166,8 +170,8 @@ jobs:
           tar -tzf "mdesk-app-${version}.tar.gz" | grep -q '^mdesk/mdesk/hooks.py$'
           gh release upload "$TAG" "mdesk-app-${version}.tar.gz" --clobber
 
-  checksums:
-    name: Checksums
+  publish:
+    name: Checksums and publish
     needs: [agent, app]
     runs-on: ubuntu-24.04
     steps:
@@ -179,4 +183,13 @@ jobs:
           sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
-          echo "Draft release ready: https://github.com/$GITHUB_REPOSITORY/releases"
+
+      - name: Publish the release
+        run: |
+          # Every file is attached: publish. 0.x versions and versions with a suffix (-beta, -rc.1)
+          # are marked as a pre-release.
+          version="${TAG#v}"
+          prerelease=false
+          case "$version" in 0.*|*-*) prerelease=true ;; esac
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease="$prerelease"
+          echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"

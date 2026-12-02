@@ -108,9 +108,15 @@ pub fn spawn_script(app: AppHandle, shared: Arc<Shared>, script: String) {
                 }
                 other => Err(format!("unknown step {other}")),
             };
+            // Never print the enrolment code.
+            let shown = if p[0] == "enroll" {
+                format!("enroll {} ****", arg(1))
+            } else {
+                step.to_string()
+            };
             match res {
-                Ok(s) => eprintln!("[dev-script] {step} -> ok: {s}"),
-                Err(e) => eprintln!("[dev-script] {step} -> ERROR {e}"),
+                Ok(s) => eprintln!("[dev-script] {shown} -> ok: {s}"),
+                Err(e) => eprintln!("[dev-script] {shown} -> ERROR {e}"),
             }
         }
     });

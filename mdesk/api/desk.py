@@ -58,6 +58,14 @@ def me() -> dict:
 	}
 
 
+@frappe.whitelist()
+def my_ip() -> str:
+	"""The caller's public IP as the server sees it (used to set up office networks)."""
+	from mdesk.services.network import client_ip
+
+	return client_ip()
+
+
 @frappe.whitelist(methods=["POST"])
 def create_enrollment_code(employee: str | None = None, ownership: str | None = None) -> dict:
 	"""Employees create a code for their own computer; admins for anyone."""
@@ -107,7 +115,8 @@ def _live_status(wd, device, idle_threshold: int, offline_after: timedelta, at) 
 
 
 @frappe.whitelist()
-def live_board(department: str | None = None) -> dict:
+def live_board(department: str | None = None, show_all: int = 0) -> dict:
+	"""Cards for employees who connected a computer (any device record), or everyone."""
 	if not (is_admin() or _is_manager()):
 		frappe.throw(_("Only managers and mDesk admins can open the live board."), frappe.PermissionError)
 	at = now()
@@ -118,6 +127,16 @@ def live_board(department: str | None = None) -> dict:
 	people = employees()
 	if department:
 		people = [p for p in people if p.department == department]
+	if not cint(show_all):
+		with_device = set(
+			frappe.get_all(
+				"mDesk Device",
+				filters={"employee": ("in", [p.name for p in people] or [""])},
+				pluck="employee",
+				distinct=True,
+			)
+		)
+		people = [p for p in people if p.name in with_device]
 	names = [p.name for p in people] or [""]
 
 	days = frappe.get_all(

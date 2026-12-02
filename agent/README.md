@@ -20,7 +20,7 @@ active/idle time, the app and website in use, and screenshots. The server contra
 cd apps/mdesk/agent
 npm install
 npm run build:debug            # → src-tauri/target/debug/bundle/macos/mDesk.app
-npm run build                  # release bundles (app, dmg; msi/deb on their own OS)
+npm run build                  # release bundles (app, dmg; nsis/msi/deb on their own OS)
 (cd src-tauri && cargo test)   # unit tests
 ```
 
@@ -33,7 +33,7 @@ MDESK_DEV=1 MDESK_DATA_DIR=/tmp/mdesk-dev \
 ```
 
 Enter `http://127.0.0.1:8765` and `TEST-CODE` in the window. Against the real test site use
-`http://mdesk-test.localhost:8004` and a code from *My mDesk → Add this computer*.
+`http://mdesk-test.localhost:8004` and a code from *Devices → Connect a computer* (or *Day View → Connect a computer* as the employee).
 
 Automated end-to-end run (enrol → policy → clock-skew retry → check-in → ~1 min of activity →
 Lunch break → check-out → upload): `./dev/e2e.sh`. It uses a generated image instead of the real
@@ -79,10 +79,64 @@ App data folder (`~/Library/Application Support/app.mdesk.agent` on macOS,
   A `clock_skew` reply is retried once with the corrected clock. A wall clock set backwards by more
   than a minute is reported as a `clock_changed` event.
 - **Events**: `agent_started` on launch, `permission_missing` / `permission_restored` when OS
-  permissions change, `agent_stopping` on a dev quit.
+  permissions change, `session_locked` / `session_unlocked` (Windows), `agent_stopping` on a dev
+  quit.
 - **No Quit** in release builds; closing the window only hides it. Stopping the agent for real is
   the installer's / admin's job (P3: LaunchAgent with KeepAlive, see
   `packaging/macos/app.mdesk.agent.plist`, Windows service, systemd unit).
+
+## Windows
+
+- **Implemented** (`src/os/windows.rs`): idle time (`GetLastInputInfo` / `GetTickCount`),
+  foreground window title + process image (`QueryFullProcessImageNameW`) with friendly names
+  (`chrome.exe` → Google Chrome, `msedge.exe` → Microsoft Edge, `Code.exe` → Code, UWP apps → their
+  window title), browser domain from the address bar through UI Automation for Chrome / Edge /
+  Brave / Vivaldi / Opera / Firefox (domain only, 1.5 s timeout, cached 30 s), screenshots via
+  `xcap`, hostname, hashed `MachineGuid`, OS version from the registry (Windows 11 detected by
+  build ≥ 22000), session lock / unlock (input desktop ≠ `Default`) → `session_locked` /
+  `session_unlocked` events and no screenshots while locked. Permissions are reported as granted.
+- **Installer**: NSIS `installMode: perMachine` (Program Files, needs admin) with
+  `packaging/windows/nsis-hooks.nsh`, and an MSI with `packaging/windows/autostart.wxs`. Both add
+  `HKLM\Software\Microsoft\Windows\CurrentVersion\Run\mDesk`, so the agent starts at every user's
+  logon and a standard user can neither remove the value nor uninstall the app.
+- **Cross-check from macOS** (no Windows machine here; CI builds the real installers):
+
+  ```bash
+  rustup target add x86_64-pc-windows-gnu && brew install mingw-w64
+  cd src-tauri
+  cargo check  --target x86_64-pc-windows-gnu --all-targets
+  cargo clippy --target x86_64-pc-windows-gnu --all-targets
+  cargo build  --target x86_64-pc-windows-gnu --features custom-protocol   # links mdesk-agent.exe
+  ```
+
+- **Still P3**: a SYSTEM service (watchdog) that restarts a killed agent in the user's session
+  (`CreateProcessAsUser`) and reports the kill; today a user can end the process in Task Manager
+  (it comes back at the next logon, and the server logs the gap as offline time).
+
+## Ubuntu (X11)
+
+- **Implemented** (`src/os/linux.rs`, pure-Rust `x11rb`): active window from `_NET_ACTIVE_WINDOW`,
+  title from `_NET_WM_NAME` / `WM_NAME`, app from `_NET_WM_PID` → `/proc/<pid>/comm` or `WM_CLASS`
+  (friendly names as on Windows), idle time from MIT-SCREEN-SAVER `ms_since_user_input`,
+  screenshots via `xcap`, `/etc/machine-id` (hashed), hostname, `PRETTY_NAME` from `/etc/os-release`.
+- **Wayland** (`XDG_SESSION_TYPE=wayland` or `WAYLAND_DISPLAY`): no window / idle / screenshots;
+  the agent reports `session_type = "wayland"` and `screen_recording = false`, the server shows
+  "log in with Ubuntu on Xorg" and refuses check-in when *block if monitoring unavailable* is on.
+  `packaging/linux/force-xorg.sh` (installed at `/usr/share/mdesk/force-xorg.sh`, never run by the
+  package) lets an admin set `WaylandEnable=false` in `/etc/gdm3/custom.conf`.
+- **Browser domain**: TODO (no portable API; AT-SPI is the likely route).
+- **Package**: `.deb` with `/usr/bin/mdesk-agent` and `/etc/xdg/autostart/mdesk.desktop`
+  (starts at every user's login). Depends on webkit2gtk-4.1, GTK 3, `libayatana-appindicator3-1`,
+  `libxdo3`.
+- **Build dependencies** (Ubuntu 24.04, also in `dev/docker/Dockerfile` and CI):
+  `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+  libssl-dev pkg-config libpipewire-0.3-dev libspa-0.2-dev libclang-dev clang libxcb1-dev
+  libxcb-randr0-dev libxrandr-dev libdbus-1-dev libgbm-dev libegl-dev libwayland-dev`.
+- **Docker run** (Xvfb + openbox + xterm/xclock): `dev/linux-docker.sh image | up | build | x |
+  agent "<steps>" | down`; `@CODE@` in the steps is replaced inside the container from
+  `$MDESK_CODE_FILE`, so the enrolment code is never printed.
+- **Still P3**: a systemd user service with `Restart=always` (autostart entries can be disabled
+  per user), session lock events.
 
 ## macOS permissions
 
@@ -97,20 +151,30 @@ pre-approved with an MDM PPPC profile (P3).
 
 ## Status per OS
 
-| | macOS | Windows | Ubuntu |
+✅ done · ⚠️ partly · ❌ not yet. "Compiled" = built from this Mac; "Run-tested" = executed.
+
+| | macOS | Windows | Ubuntu (X11) |
 |---|---|---|---|
-| Idle time | ✅ IOKit (`user-idle`) | ✅ GetLastInputInfo (not run yet) | ✅ X11 / ❌ Wayland |
-| Active app + title | ✅ CGWindowList (`active-win-pos-rs`) | ✅ (not run yet) | ✅ X11 / ❌ Wayland |
-| Browser domain | ✅ Chrome, Edge, Brave, Arc, Vivaldi, Opera, Safari (not Firefox) | ❌ TODO (UI Automation) | ❌ TODO |
-| Screenshots | ✅ `xcap`, permission checked first | ✅ `xcap` (not run yet) | ✅ X11 / ❌ Wayland → `wayland_session` |
-| Permissions check | ✅ CGPreflightScreenCaptureAccess, AXIsProcessTrusted | n/a | Wayland → reported missing |
-| Autostart / watchdog | template plist only | ❌ TODO (service) | ❌ TODO (systemd) |
-| Built and tested | ✅ unit tests + `dev/e2e.sh` | ❌ not compiled yet | ❌ not compiled yet |
+| Idle time | ✅ IOKit | ✅ GetLastInputInfo | ✅ MIT-SCREEN-SAVER (❌ on Wayland) |
+| Active app + title | ✅ CGWindowList | ✅ Win32 + friendly names | ✅ EWMH + /proc (❌ on Wayland) |
+| Browser domain | ✅ AppleScript (not Firefox) | ✅ UI Automation (Chrome, Edge, Firefox, …) | ❌ TODO |
+| Screenshots | ✅ xcap, permission checked | ✅ xcap, skipped while locked | ✅ xcap (❌ on Wayland → issue) |
+| Session lock events | ❌ TODO | ✅ | ❌ TODO |
+| Autostart for all users | ⚠️ LaunchAgent template, not installed | ✅ HKLM Run (NSIS + MSI) | ✅ /etc/xdg/autostart |
+| Watchdog / service | ❌ P3 | ❌ P3 (SYSTEM service) | ❌ P3 (systemd) |
+| Compiled | ✅ | ✅ check + clippy + linked `.exe` (x86_64-pc-windows-gnu) | ⚠️ `os/` module only (x86_64-unknown-linux-gnu); full app in CI / Docker |
+| Unit tests run | ✅ 24 | ❌ (CI) | ❌ (CI / Docker) |
+| Run-tested end to end | ✅ `dev/e2e.sh` (mock server) | ❌ | ❌ blocked: Docker Desktop couldn't pull images |
+| Installer built | ✅ `.app` (debug) | ❌ CI (NSIS + MSI) | ❌ CI / Docker (`.deb`) |
 
-Windows and Linux code compiles only on those OSes (behind `cfg`) and has not been built yet.
+## CI
 
-## Not done yet
+`.github/workflows/agent.yml` (repo root): macOS 14, Windows, Ubuntu 24.04 → `cargo test`,
+`cargo clippy -D warnings`, `npm run tauri -- build --debug --bundles …`, bundles uploaded as
+artifacts. Runs once the branch is pushed.
 
-Code signing / notarisation, installers that register the LaunchAgent / service, auto-update,
-single-instance guard, keychain storage for the secret, session lock/unlock events, mouse-jiggler
-detection (later phase).
+## Not done yet (P3 and later)
+
+Code signing / notarisation, the watchdog services above, MDM / GPO deployment profiles,
+auto-update, single-instance guard, keychain / DPAPI storage for the device secret, browser domain
+on Linux, session lock on macOS / Linux, mouse-jiggler detection (later phase).

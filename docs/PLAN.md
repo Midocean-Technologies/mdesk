@@ -2,8 +2,8 @@
 
 ## Current status (2026-12-01)
 
-**v1 development started (P0 + P1 + most of P2 built).** Nothing committed beyond the generated
-"Initialize App" commit; branch `feat/mdesk-v1`. Not installed on `f16.localhost`.
+**v1 built and committed** (`544ee2c`, branch `feat/mdesk-v1`, not pushed). Windows and Ubuntu
+agent work in progress. Not installed on `f16.localhost`.
 
 | Area | Status |
 |---|---|
@@ -16,16 +16,23 @@
 | Desk: Live Board, Day View, Screenshots, Attendance Register, Productivity report, workspace, side panel | ✅ built, checked in browser |
 | Demo data generator | ✅ `mdesk.setup.demo.make_demo` / `refresh_live` |
 | Desktop agent (Tauri): macOS | ✅ built; unit tests + e2e against mock **and** the real server |
-| Desktop agent: Windows, Ubuntu | ⚠️ code written behind `cfg`, never compiled |
+| Desktop agent: Windows | ⚠️ implemented (idle, window, browser domain via UI Automation, screenshots, lock detection, per-machine NSIS/MSI with logon autostart); cross-compiles, links and passes clippy here; **never run on Windows** |
+| Desktop agent: Ubuntu (X11) | ⚠️ implemented (x11rb window/idle, screenshots, Wayland detection, .deb with XDG autostart, optional force-xorg script); only the OS module compile-checked; **Docker run blocked** (Docker Desktop image pulls hang) |
+| CI | `.github/workflows/agent.yml` builds and tests on macOS / Windows / Ubuntu once the repo is pushed |
+| Docs | ✅ `README.md` (GitHub), `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` (v0.1.0 scope) |
+| Production readiness | ✅ app version 0.1.0; *Add my current IP* + `mdesk_proxy_hops` check for proxies; Live Board shows only people with a computer by default |
 | Installers, signing, auto-update, tamper watchdog | ❌ P3 |
 
-Tests: `bench --site mdesk-test.localhost run-tests --app mdesk` — 35 passing. Agent: `cargo test` — 22 passing.
+Tests: `bench --site mdesk-test.localhost run-tests --app mdesk` — 36 passing. Agent: `cargo test` — 24 passing;
+Windows `cargo clippy --target x86_64-pc-windows-gnu -D warnings` clean.
 
 ## Next step
 
-1. Owner reviews the product on `http://mdesk-test.localhost:8004` (logins in
-   `setup-logs/mdesk/mdesk-test-demo-users.txt`) and the agent window.
-2. Owner decides what to change, then P3 (hardening + installers) or the remaining P2 items.
+1. Ubuntu: get Docker Desktop pulling images again, then run `agent/dev/linux-docker.sh`
+   (image → up → build → x → agent) against the test site with a new "Ubuntu Tester" employee.
+2. Windows: run the agent on a real Windows 10/11 machine (or the CI build) — enrol, check in,
+   activity, browser domain, screenshots, lock/unlock, installer autostart.
+3. P3: Windows SYSTEM-service watchdog, macOS LaunchDaemon watchdog, signing, auto-update.
 
 ---
 

@@ -274,6 +274,7 @@ fn open_append(path: &Path) -> io::Result<fs::File> {
 pub async fn sampler_loop(shared: Arc<Shared>) {
     let mut builder = SegmentBuilder::default();
     let mut last_tick: Option<(Instant, f64)> = None;
+    let mut last_locked: Option<bool> = None;
     loop {
         let step = shared.track_config().sample_step();
         tokio::time::sleep(Duration::from_secs(step)).await;
@@ -322,12 +323,27 @@ pub async fn sampler_loop(shared: Arc<Shared>) {
             } else {
                 None
             };
-            (idle, win, domain)
+            (idle, win, domain, s.platform.session_locked())
         })
         .await;
-        let Ok((idle, win, domain)) = sample else {
+        let Ok((idle, win, domain, locked)) = sample else {
             continue;
         };
+        // Lock / unlock while tracking (only where the OS tells us: Windows today).
+        if let Some(now_locked) = locked {
+            if last_locked.is_some_and(|was| was != now_locked) {
+                let s = shared.clone();
+                let kind = if now_locked {
+                    "session_locked"
+                } else {
+                    "session_unlocked"
+                };
+                tokio::spawn(async move {
+                    crate::actions::send_event(&s, kind, json!({})).await;
+                });
+            }
+            last_locked = Some(now_locked);
+        }
 
         let active = idle.map(|i| i < cfg.idle_threshold_seconds).unwrap_or(true);
         let app = if win.app.is_empty() {

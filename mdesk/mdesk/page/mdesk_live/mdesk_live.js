@@ -24,6 +24,12 @@ class MDeskLiveBoard {
 			options: "Department",
 			change: () => this.refresh(),
 		});
+		this.show_all = page.add_field({
+			fieldname: "show_all",
+			label: __("Include people without a computer"),
+			fieldtype: "Check",
+			change: () => this.refresh(),
+		});
 		this.$updated = $(`<span class="text-muted small"></span>`).appendTo(page.page_actions.parent());
 		page.set_primary_action(__("Refresh"), () => this.refresh(), "refresh");
 		page.set_secondary_action(__("Screenshots"), () => frappe.set_route("mdesk-screenshots"));
@@ -41,7 +47,10 @@ class MDeskLiveBoard {
 		frappe
 			.call({
 				method: "mdesk.api.desk.live_board",
-				args: { department: this.department.get_value() || null },
+				args: {
+					department: this.department.get_value() || null,
+					show_all: this.show_all.get_value() ? 1 : 0,
+				},
 				freeze: !silent,
 			})
 			.then((r) => {
@@ -72,7 +81,7 @@ class MDeskLiveBoard {
 		if (!shown.length) {
 			$grid.html(`<div class="mdesk-empty" style="grid-column:1/-1">
 				<div class="big">${__("Nobody here yet")}</div>
-				<div>${__("Employees appear when mDesk is enabled for them and they connect a computer.")}</div></div>`);
+				<div>${__("Employees appear here once they connect a computer (Devices → Connect a computer).")}</div></div>`);
 			return;
 		}
 		for (const c of shown) $grid.append(this.card(c));

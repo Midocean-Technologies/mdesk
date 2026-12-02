@@ -193,6 +193,9 @@ pub async fn screenshot_loop(shared: Arc<Shared>) {
             eprintln!("[mdesk] screenshot skipped: screen recording permission missing");
             continue;
         }
+        if !fake && shared.platform.session_locked() == Some(true) {
+            continue; // only the lock screen would be captured
+        }
         let activity_pct = shared.take_activity_pct();
         let (app, title, domain) = shared.current_window();
         let title = if cfg.capture_titles {

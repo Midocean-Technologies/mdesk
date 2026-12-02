@@ -86,7 +86,7 @@ def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
 	settings = get_settings()
 	st = workday.state(device.employee, at)
 	s, shift_payload = _shift_payload(device.employee, at)
-	issues = [i for i in (device.monitoring_issues or "").split("; ") if i]
+	issues = [i for i in (device.get("monitoring_issue_codes") or "").split(",") if i]
 	approved = device.status == "Approved"
 	track_now = (
 		approved and bool(device.policy_accepted_on) and workday.is_tracking_time(device.employee, eff, at)

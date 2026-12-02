@@ -49,6 +49,10 @@ pub trait Platform: Send + Sync {
     fn can_capture_screen(&self) -> bool {
         self.permissions().screen_recording
     }
+    /// `Some(true)` while the session is locked; `None` when the OS can't tell us.
+    fn session_locked(&self) -> Option<bool> {
+        None
+    }
 }
 
 pub fn platform() -> Box<dyn Platform> {
@@ -58,11 +62,11 @@ pub fn platform() -> Box<dyn Platform> {
     }
     #[cfg(target_os = "windows")]
     {
-        Box::new(windows::WindowsPlatform)
+        Box::new(windows::WindowsPlatform::default())
     }
     #[cfg(target_os = "linux")]
     {
-        Box::new(linux::LinuxPlatform)
+        Box::new(linux::LinuxPlatform::default())
     }
 }
 
@@ -106,6 +110,96 @@ pub fn extract_domain(url: &str) -> Option<String> {
     }
 }
 
+/// Domain from a browser's address bar text. Chromium shows `github.com/frappe` without the
+/// scheme when the bar isn't focused; Firefox shows the full URL. Search text, internal pages
+/// (`chrome://`, `about:`) and files give `None`.
+pub fn domain_from_address_bar(text: &str) -> Option<String> {
+    let t = text.trim();
+    if t.is_empty() || t.contains(char::is_whitespace) {
+        return None;
+    }
+    let lower = t.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return extract_domain(t);
+    }
+    if lower.contains("://") || lower.starts_with("about:") || lower.starts_with("data:") {
+        return None;
+    }
+    let host = lower.split(['/', '?', '#']).next().unwrap_or("");
+    let bare = host
+        .rsplit('@')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("");
+    let looks_like_host = bare.contains('.')
+        && !bare.starts_with('.')
+        && bare
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    if looks_like_host || bare == "localhost" {
+        extract_domain(&format!("https://{host}"))
+    } else {
+        None
+    }
+}
+
+/// Friendly name for a process / executable / WM_CLASS (`chrome.exe`, `msedge`, `firefox-bin`,
+/// `Code.exe`). `None` when we don't know the program; callers then keep their own name.
+pub fn known_app_name(raw: &str) -> Option<&'static str> {
+    let base = raw.trim().rsplit(['/', '\\']).next().unwrap_or("");
+    let lower = base.to_ascii_lowercase();
+    let stem = lower.strip_suffix(".exe").unwrap_or(&lower);
+    Some(match stem {
+        "chrome" | "google-chrome" | "google-chrome-stable" => "Google Chrome",
+        "chromium" | "chromium-browser" => "Chromium",
+        "msedge" | "microsoft-edge" | "microsoft-edge-stable" => "Microsoft Edge",
+        "firefox" | "firefox-bin" | "firefox-esr" | "firefox-developer-edition" => "Firefox",
+        "brave" | "brave-browser" => "Brave Browser",
+        "opera" => "Opera",
+        "vivaldi" | "vivaldi-bin" => "Vivaldi",
+        "code" | "code-oss" => "Code",
+        "code - insiders" | "code-insiders" => "Code - Insiders",
+        "cursor" => "Cursor",
+        "devenv" => "Visual Studio",
+        "idea64" | "idea" => "IntelliJ IDEA",
+        "pycharm64" | "pycharm" => "PyCharm",
+        "winword" => "Microsoft Word",
+        "excel" => "Microsoft Excel",
+        "powerpnt" => "Microsoft PowerPoint",
+        "outlook" | "olk" => "Microsoft Outlook",
+        "onenote" => "Microsoft OneNote",
+        "teams" | "ms-teams" | "msteams" => "Microsoft Teams",
+        "slack" => "Slack",
+        "zoom" | "zoom.us" => "Zoom",
+        "skype" => "Skype",
+        "whatsapp" | "whatsapp.root" => "WhatsApp",
+        "telegram" | "telegram-desktop" => "Telegram",
+        "thunderbird" => "Thunderbird",
+        "explorer" => "File Explorer",
+        "nautilus" | "org.gnome.nautilus" => "Files",
+        "notepad" => "Notepad",
+        "notepad++" => "Notepad++",
+        "cmd" => "Command Prompt",
+        "powershell" | "pwsh" => "PowerShell",
+        "windowsterminal" => "Windows Terminal",
+        "gnome-terminal-server" | "gnome-terminal" => "Terminal",
+        "xterm" => "XTerm",
+        "konsole" => "Konsole",
+        "soffice.bin" | "soffice" | "libreoffice" => "LibreOffice",
+        "acrord32" | "acrobat" => "Adobe Acrobat",
+        "figma" | "figma_agent" => "Figma",
+        "postman" => "Postman",
+        "spotify" => "Spotify",
+        "mstsc" => "Remote Desktop",
+        "anydesk" => "AnyDesk",
+        "teamviewer" => "TeamViewer",
+        "gimp" | "gimp-2.10" => "GIMP",
+        _ => return None,
+    })
+}
+
 /// SHA-256 of a raw machine identifier, shortened. The server only needs a stable value.
 pub fn hash_machine_id(raw: &str) -> String {
     use sha2::{Digest, Sha256};
@@ -145,6 +239,53 @@ mod tests {
         assert!(is_browser("Microsoft Edge"));
         assert!(!is_browser("Code"));
         assert!(!is_browser("Slack"));
+    }
+
+    #[test]
+    fn address_bar_domains() {
+        assert_eq!(
+            domain_from_address_bar("github.com/frappe/frappe"),
+            Some("github.com".into())
+        );
+        assert_eq!(
+            domain_from_address_bar("https://www.youtube.com/watch?v=1"),
+            Some("youtube.com".into())
+        );
+        assert_eq!(
+            domain_from_address_bar("mail.google.com"),
+            Some("mail.google.com".into())
+        );
+        assert_eq!(
+            domain_from_address_bar("localhost:8004/app"),
+            Some("localhost".into())
+        );
+        assert_eq!(
+            domain_from_address_bar("erp.example.com:8443/desk"),
+            Some("erp.example.com".into())
+        );
+        assert_eq!(domain_from_address_bar("how to use frappe"), None);
+        assert_eq!(domain_from_address_bar("chrome://settings"), None);
+        assert_eq!(domain_from_address_bar("edge://newtab"), None);
+        assert_eq!(domain_from_address_bar("about:blank"), None);
+        assert_eq!(domain_from_address_bar("file:///C:/x.pdf"), None);
+        assert_eq!(domain_from_address_bar("frappe"), None);
+        assert_eq!(domain_from_address_bar(""), None);
+    }
+
+    #[test]
+    fn app_names() {
+        assert_eq!(known_app_name("chrome.exe"), Some("Google Chrome"));
+        assert_eq!(
+            known_app_name(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+            Some("Microsoft Edge")
+        );
+        assert_eq!(known_app_name("Code.exe"), Some("Code"));
+        assert_eq!(known_app_name("firefox-bin"), Some("Firefox"));
+        assert_eq!(known_app_name("/usr/bin/xterm"), Some("XTerm"));
+        assert_eq!(known_app_name("gnome-terminal-server"), Some("Terminal"));
+        assert_eq!(known_app_name("SomeTool.exe"), None);
+        assert!(is_browser(known_app_name("msedge.exe").unwrap()));
+        assert!(is_browser(known_app_name("firefox").unwrap()));
     }
 
     #[test]

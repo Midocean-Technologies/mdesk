@@ -10,6 +10,8 @@ Read before doing anything, in this order:
 3. [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisions already made with the owner. Do not reopen them.
 4. [`docs/AGENT_API.md`](docs/AGENT_API.md) — the contract between the desktop agent and the server.
 5. [`agent/README.md`](agent/README.md) when you touch the desktop agent.
+6. User-facing docs to keep in step with behaviour changes: [`docs/INSTALLATION.md`](docs/INSTALLATION.md),
+   [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md), [`CHANGELOG.md`](CHANGELOG.md).
 
 If anything here conflicts with an instruction from the owner in your current session, the owner
 wins. Record the new decision in `docs/DECISIONS.md` and update this file.

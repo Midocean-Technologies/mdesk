@@ -24,6 +24,7 @@
   "tracking",
   "monitoring_ok",
   "monitoring_issues",
+  "monitoring_issue_codes",
   "column_break_health",
   "current_app",
   "current_domain",
@@ -239,12 +240,19 @@
    "hidden": 1,
    "label": "Device secret",
    "read_only": 1
+  },
+  {
+   "fieldname": "monitoring_issue_codes",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Monitoring issue codes",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 12:07:00.031013",
+ "modified": "2026-12-01 13:33:47.405193",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk Device",

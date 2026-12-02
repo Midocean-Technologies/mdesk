@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=mDesk
+Comment=mDesk attendance and activity agent
+Exec=/usr/bin/mdesk-agent
+Icon=mdesk-agent
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=Applications
+X-KDE-autostart-after=panel

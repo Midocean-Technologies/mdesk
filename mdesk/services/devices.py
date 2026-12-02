@@ -32,6 +32,7 @@ DEVICE_FIELDS = [
 	"last_ip",
 	"monitoring_ok",
 	"monitoring_issues",
+	"monitoring_issue_codes",
 	"policy_accepted_on",
 	"agent_version",
 ]
@@ -146,10 +147,10 @@ def authenticate(method: str) -> frappe._dict:
 def _issues(payload: dict) -> list[str]:
 	issues = []
 	permissions = payload.get("permissions") or {}
+	# Only permissions the agent can't work without count. Accessibility is reported by the macOS
+	# agent but not needed (window titles come from screen recording), so it never blocks check-in.
 	if permissions.get("screen_recording") is False:
 		issues.append("screen_recording_missing")
-	if permissions.get("accessibility") is False:
-		issues.append("accessibility_missing")
 	if (payload.get("session_type") or "").lower() == "wayland":
 		issues.append("wayland_session")
 	return issues
@@ -157,8 +158,7 @@ def _issues(payload: dict) -> list[str]:
 
 ISSUE_TEXT = {
 	"screen_recording_missing": "Screen recording permission is off",
-	"accessibility_missing": "Accessibility permission is off",
-	"wayland_session": "Ubuntu is running on Wayland; log in with 'Ubuntu on Xorg'",
+	"wayland_session": "Ubuntu is running on Wayland (log in with 'Ubuntu on Xorg')",
 }
 
 
@@ -177,6 +177,7 @@ def heartbeat(device: frappe._dict, payload: dict, ip: str, at=None) -> frappe._
 		"session_type": (payload.get("session_type") or "")[:40],
 		"monitoring_ok": int(ok),
 		"monitoring_issues": "; ".join(ISSUE_TEXT.get(i, i) for i in issues),
+		"monitoring_issue_codes": ",".join(issues),
 		"tracking": int(bool(payload.get("tracking"))),
 		"current_app": (current.get("app") or "")[:140],
 		"current_title": (current.get("title") or "")[:255],

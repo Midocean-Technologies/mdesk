@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  mDesk MSI fragment (Tauri `bundle.windows.wix.fragmentPaths` + `componentRefs`).
+  Starts the agent at every user's logon through HKLM\...\Run (per-machine, admin-only to change).
+  [#Path] is the main executable's File Id in Tauri's main.wxs template.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?if $(sys.BUILDARCH)="x86"?>
+    <?define MDeskWin64 = "no" ?>
+  <?else?>
+    <?define MDeskWin64 = "yes" ?>
+  <?endif?>
+  <Fragment>
+    <DirectoryRef Id="TARGETDIR">
+      <Component Id="MDeskAutostart" Guid="4165FDAB-249C-4374-88AB-246DA658053A" Win64="$(var.MDeskWin64)">
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="mDesk"
+                       Type="string" Value="&quot;[#Path]&quot;" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

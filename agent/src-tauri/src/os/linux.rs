@@ -1,22 +1,175 @@
-//! Ubuntu / Linux: best-effort implementation.
+//! Ubuntu / Linux on X11: `x11rb` (pure Rust, no Xlib) for the active window (EWMH) and the
+//! MIT-SCREEN-SAVER idle counter; `xcap` takes the screenshots.
 //!
-//! Done: session type from XDG_SESSION_TYPE, idle time on X11 (`user-idle`, XScreenSaver),
-//! active app + title on X11 (`active-win-pos-rs`), machine facts.
-//! On Wayland silent screenshots and active-window detection are not possible, so the agent
-//! reports `screen_recording = false` and the server shows the `wayland_session` issue.
-//! TODO: browser domain (no portable API), systemd unit + watchdog (docs/PLAN.md, P3).
+//! On Wayland none of this is possible without a prompt, so the agent reports
+//! `session_type = "wayland"` and `screen_recording = false`; the server turns that into the
+//! "log in with Ubuntu on Xorg" issue (and can refuse check-in). Browser domains: TODO (no
+//! portable API; AT-SPI would be the route).
 
 use std::process::Command;
+use std::sync::Mutex;
 
-use super::{hash_machine_id, ActiveWindow, Permissions, Platform};
+use x11rb::connection::Connection;
+use x11rb::errors::ReplyError;
+use x11rb::protocol::screensaver::ConnectionExt as _;
+use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt as _, Window};
+use x11rb::rust_connection::RustConnection;
 
-pub struct LinuxPlatform;
+use super::{hash_machine_id, known_app_name, ActiveWindow, Permissions, Platform};
 
 fn is_wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE")
         .map(|v| v.eq_ignore_ascii_case("wayland"))
         .unwrap_or(false)
-        || std::env::var("WAYLAND_DISPLAY").is_ok()
+        || std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
+struct X11 {
+    conn: RustConnection,
+    root: Window,
+    net_active_window: Atom,
+    net_wm_name: Atom,
+    net_wm_pid: Atom,
+    utf8_string: Atom,
+}
+
+/// What we read from the active window.
+struct WindowInfo {
+    title: String,
+    class: Option<String>,
+    pid: Option<u32>,
+}
+
+impl X11 {
+    fn connect() -> Result<Self, Box<dyn std::error::Error>> {
+        let (conn, screen) = x11rb::connect(None)?;
+        let root = conn.setup().roots[screen].root;
+        let atom = |name: &[u8]| -> Result<Atom, ReplyError> {
+            Ok(conn.intern_atom(false, name)?.reply()?.atom)
+        };
+        let net_active_window = atom(b"_NET_ACTIVE_WINDOW")?;
+        let net_wm_name = atom(b"_NET_WM_NAME")?;
+        let net_wm_pid = atom(b"_NET_WM_PID")?;
+        let utf8_string = atom(b"UTF8_STRING")?;
+        Ok(Self {
+            conn,
+            root,
+            net_active_window,
+            net_wm_name,
+            net_wm_pid,
+            utf8_string,
+        })
+    }
+
+    fn idle_ms(&self) -> Result<u32, ReplyError> {
+        Ok(self
+            .conn
+            .screensaver_query_info(self.root)?
+            .reply()?
+            .ms_since_user_input)
+    }
+
+    fn prop_bytes(&self, win: Window, prop: Atom, ty: Atom) -> Result<Vec<u8>, ReplyError> {
+        Ok(self
+            .conn
+            .get_property(false, win, prop, ty, 0, 2048)?
+            .reply()?
+            .value)
+    }
+
+    fn prop_u32(&self, win: Window, prop: Atom, ty: Atom) -> Result<Option<u32>, ReplyError> {
+        let reply = self
+            .conn
+            .get_property(false, win, prop, ty, 0, 1)?
+            .reply()?;
+        Ok(reply.value32().and_then(|mut v| v.next()))
+    }
+
+    fn active(&self) -> Result<Option<WindowInfo>, ReplyError> {
+        let win = self
+            .prop_u32(self.root, self.net_active_window, AtomEnum::WINDOW.into())?
+            .unwrap_or(0);
+        if win == 0 {
+            return Ok(None);
+        }
+        let mut title = text(&self.prop_bytes(win, self.net_wm_name, self.utf8_string)?);
+        if title.is_empty() {
+            title = text(&self.prop_bytes(win, AtomEnum::WM_NAME.into(), AtomEnum::ANY.into())?);
+        }
+        let class = parse_wm_class(&self.prop_bytes(
+            win,
+            AtomEnum::WM_CLASS.into(),
+            AtomEnum::STRING.into(),
+        )?)
+        .1;
+        let pid = self.prop_u32(win, self.net_wm_pid, AtomEnum::CARDINAL.into())?;
+        Ok(Some(WindowInfo { title, class, pid }))
+    }
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes)
+        .trim_end_matches('\0')
+        .trim()
+        .to_string()
+}
+
+/// `WM_CLASS` is "instance\0Class\0".
+pub fn parse_wm_class(bytes: &[u8]) -> (Option<String>, Option<String>) {
+    let mut parts = bytes
+        .split(|b| *b == 0)
+        .map(|p| String::from_utf8_lossy(p).trim().to_string())
+        .filter(|p| !p.is_empty());
+    (parts.next(), parts.next())
+}
+
+fn proc_comm(pid: u32) -> Option<String> {
+    std::fs::read_to_string(format!("/proc/{pid}/comm"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Friendly name from the process name or WM_CLASS; else the WM_CLASS class (nicer casing).
+fn app_name(comm: Option<&str>, class: Option<&str>) -> String {
+    for raw in [comm, class].into_iter().flatten() {
+        if let Some(name) = known_app_name(raw) {
+            return name.to_string();
+        }
+    }
+    class
+        .filter(|c| !c.is_empty())
+        .or(comm)
+        .unwrap_or_default()
+        .to_string()
+}
+
+#[derive(Default)]
+pub struct LinuxPlatform {
+    /// Lazily opened X connection; dropped and reopened if the server goes away.
+    x: Mutex<Option<X11>>,
+}
+
+impl LinuxPlatform {
+    fn with_x<T>(&self, f: impl FnOnce(&X11) -> Result<T, ReplyError>) -> Option<T> {
+        if is_wayland() {
+            return None;
+        }
+        let mut guard = self.x.lock().ok()?;
+        if guard.is_none() {
+            *guard = X11::connect().ok();
+        }
+        let x = guard.as_ref()?;
+        match f(x) {
+            Ok(v) => Some(v),
+            Err(ReplyError::ConnectionError(_)) => {
+                *guard = None;
+                None
+            }
+            // An X protocol error (e.g. the window closed between calls): try again next sample.
+            Err(_) => None,
+        }
+    }
 }
 
 impl Platform for LinuxPlatform {
@@ -46,51 +199,97 @@ impl Platform for LinuxPlatform {
             .map(|s| s.trim().to_string())
             .ok()
             .filter(|s| !s.is_empty())
+            .or_else(|| std::env::var("HOSTNAME").ok().filter(|s| !s.is_empty()))
             .or_else(|| {
                 Command::new("hostname")
                     .output()
                     .ok()
                     .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                    .filter(|s| !s.is_empty())
             })
             .unwrap_or_else(|| "linux".into())
     }
 
     fn machine_id(&self) -> String {
-        let raw = std::fs::read_to_string("/etc/machine-id").unwrap_or_else(|_| self.hostname());
+        let raw = ["/etc/machine-id", "/var/lib/dbus/machine-id"]
+            .iter()
+            .find_map(|p| {
+                std::fs::read_to_string(p)
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or_else(|| self.hostname());
         hash_machine_id(&raw)
     }
 
     fn idle_seconds(&self) -> Option<u64> {
-        if is_wayland() {
-            return None;
-        }
-        user_idle::UserIdle::get_time().ok().map(|t| t.as_seconds())
+        self.with_x(|x| x.idle_ms()).map(|ms| u64::from(ms) / 1000)
     }
 
     fn active_window(&self) -> Option<ActiveWindow> {
-        if is_wayland() {
-            return None;
-        }
-        active_win_pos_rs::get_active_window()
-            .ok()
-            .map(|w| ActiveWindow {
-                app: w.app_name,
-                title: w.title,
-            })
+        let info = self.with_x(|x| x.active()).flatten()?;
+        let comm = info.pid.and_then(proc_comm);
+        Some(ActiveWindow {
+            app: app_name(comm.as_deref(), info.class.as_deref()),
+            title: info.title,
+        })
     }
 
     fn browser_domain(&self, _app: &str) -> Option<String> {
-        None
+        None // TODO: AT-SPI address bar (Chrome/Firefox expose it when accessibility is on).
     }
 
     fn permissions(&self) -> Permissions {
+        let x11 = !is_wayland();
         Permissions {
-            screen_recording: !is_wayland(),
-            accessibility: !is_wayland(),
+            screen_recording: x11,
+            accessibility: x11,
         }
     }
 
     fn request_screen_recording(&self) {}
 
     fn open_permission_settings(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wm_class() {
+        assert_eq!(
+            parse_wm_class(b"xterm\0XTerm\0"),
+            (Some("xterm".into()), Some("XTerm".into()))
+        );
+        assert_eq!(
+            parse_wm_class(b"google-chrome\0Google-chrome\0"),
+            (Some("google-chrome".into()), Some("Google-chrome".into()))
+        );
+        assert_eq!(parse_wm_class(b""), (None, None));
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(
+            app_name(Some("chrome"), Some("Google-chrome")),
+            "Google Chrome"
+        );
+        assert_eq!(app_name(Some("xterm"), Some("XTerm")), "XTerm");
+        assert_eq!(app_name(Some("xclock"), Some("XClock")), "XClock");
+        assert_eq!(app_name(Some("mytool"), None), "mytool");
+        assert_eq!(app_name(None, None), "");
+    }
+
+    #[test]
+    fn facts_do_not_panic() {
+        // Works with or without an X display (CI has none).
+        let p = LinuxPlatform::default();
+        assert!(!p.os_version().is_empty());
+        assert_eq!(p.machine_id().len(), 32);
+        assert!(!p.hostname().is_empty());
+        let _ = p.idle_seconds();
+        let _ = p.active_window();
+        assert!(matches!(p.session_type().as_str(), "x11" | "wayland"));
+    }
 }

@@ -103,6 +103,10 @@ Reply (`state`, `shift`, `breaks`, `config` are also returned by every attendanc
 `shift` is `null` when the employee has no shift today. `config.track_now` is the only switch the
 agent needs: sample activity and take screenshots only while it is `true`.
 
+`monitoring.issues` is a list of **codes**: `screen_recording_missing`, `wayland_session`. The agent
+shows its own text and fix-it button for each. `permissions.accessibility` is informational only and
+never blocks check-in.
+
 ### `accept_policy`
 
 Body `{}`. Records that the employee accepted the monitoring policy shown in `policy.text`.

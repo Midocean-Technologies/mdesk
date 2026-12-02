@@ -258,7 +258,22 @@ class TestDevices(MonitoringBase):
 			)
 		)
 		devices.heartbeat(device_row(self.device.name), {"session_type": "wayland"}, OFFICE_IP, at=at(9, 1))
-		self.assertIn("Wayland", device_row(self.device.name).monitoring_issues)
+		row = device_row(self.device.name)
+		self.assertIn("Wayland", row.monitoring_issues)
+		self.assertEqual(row.monitoring_issue_codes, "wayland_session")
+
+	def test_agent_gets_issue_codes_and_accessibility_never_blocks(self):
+		from mdesk.api.agent import _full_state
+
+		hb = {"permissions": {"screen_recording": True, "accessibility": False}, "session_type": "aqua"}
+		device = devices.heartbeat(device_row(self.device.name), hb, OFFICE_IP, at=at(9, 0))
+		self.assertEqual(device.monitoring_ok, 1)
+		self.assertEqual(_full_state(device_row(self.device.name))["monitoring"], {"ok": True, "issues": []})
+
+		hb = {"permissions": {"screen_recording": False}, "session_type": "wayland"}
+		devices.heartbeat(device_row(self.device.name), hb, OFFICE_IP, at=at(9, 1))
+		monitoring = _full_state(device_row(self.device.name))["monitoring"]
+		self.assertEqual(monitoring, {"ok": False, "issues": ["screen_recording_missing", "wayland_session"]})
 
 	def test_status_changes_only_through_actions(self):
 		doc = frappe.get_doc("mDesk Device", self.device.name)
@@ -356,7 +371,10 @@ class TestDeskApi(MonitoringBase):
 
 		workday.check_in(self.device, OFFICE_IP, at(9, 0))
 		activity.ingest(self.device, [segment(at(9, 1), app="Code")], at=at(9, 5))
+		no_device = make_employee("NoDevice", department=self.dept)
 		board = desk.live_board()
+		self.assertNotIn(no_device, [c["employee"] for c in board["cards"]])
+		self.assertIn(no_device, [c["employee"] for c in desk.live_board(show_all=1)["cards"]])
 		card = next(c for c in board["cards"] if c["employee"] == self.employee)
 		# An open day shows even when it started on an earlier date; no heartbeat yet → Offline.
 		self.assertEqual(card["status"], "Offline")

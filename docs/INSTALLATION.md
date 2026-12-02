@@ -21,15 +21,15 @@ Contents: [Requirements](#1-requirements) · [Install the app](#2-install-the-ap
 | Frappe HR (`hrms`) | 16.x — mDesk uses Employee, Shift Type, Shift Assignment, Employee Checkin and Attendance Request |
 | Site | HTTPS in production; the scheduler must be running (alerts, auto check-out, clean-up) |
 | Storage | Screenshots are private files: roughly 10–25 MB per employee per working day at the default interval (10 min); kept 7 days by default |
-| Computers | macOS 11+, Windows 10/11 (64-bit), Ubuntu 22.04/24.04 with the **Xorg** session |
+| Computers | macOS 11+, Windows 10/11 (64-bit), Ubuntu 24.04 with the **Xorg** session |
 
 ## 2. Install the app
 
 ### Frappe Cloud
 
-1. Push this repository to GitHub (a private repository is fine) and give the Frappe Cloud GitHub
-   app access to it.
-2. In Frappe Cloud open your **bench group → Apps → Add App**, choose the repository and branch.
+1. Give the Frappe Cloud GitHub app access to `Midocean-Technologies/mdesk` (or your fork).
+2. In Frappe Cloud open your **bench group → Apps → Add App**, choose the repository and the
+   `main` branch (or a release tag).
 3. **Deploy** the bench group.
 4. Open the **site → Apps → Install App → mDesk**. ERPNext and Frappe HR must already be on the site.
 
@@ -37,7 +37,7 @@ Contents: [Requirements](#1-requirements) · [Install the app](#2-install-the-ap
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/<your-org>/mdesk --branch <branch>
+bench get-app https://github.com/Midocean-Technologies/mdesk --branch main
 bench --site your-site.example.com backup          # always back up first
 bench --site your-site.example.com install-app mdesk
 bench --site your-site.example.com migrate
@@ -165,7 +165,8 @@ To change many employees at once: **Employee list → select → Edit**.
 
 | Option | How |
 |---|---|
-| CI build | After pushing, open GitHub **Actions → agent** and download the artifact for your OS (`.dmg`, `.exe`/`.msi`, `.deb`) |
+| **GitHub Releases** (recommended) | [github.com/Midocean-Technologies/mdesk/releases](https://github.com/Midocean-Technologies/mdesk/releases): `mDesk_<version>_universal.dmg` (macOS), `mDesk_<version>_x64-setup.exe` or `.msi` (Windows), `mDesk_<version>_amd64.deb` (Ubuntu). Check downloads against `SHA256SUMS.txt`. |
+| Latest development build | GitHub **Actions → mDesk agent** → a run on `main` → *Artifacts* (debug builds) |
 | Build yourself | See [agent/README.md](../agent/README.md): Rust + Node 24, then `npm install && npm run build` in `agent/` on each OS |
 
 > Version 0.1.0 installers are **not code-signed**. macOS and Windows show a warning the first
@@ -192,7 +193,7 @@ To change many employees at once: **Employee list → select → Edit**.
 
 ### 4.3 Windows (preview — not yet tested on Windows)
 
-1. Run the installer **as an administrator** (`mDesk_0.1.0_x64-setup.exe` or the `.msi`). It
+1. Run the installer **as an administrator** (`mDesk_<version>_x64-setup.exe` or the `.msi`). It
    installs for all users in *Program Files* and starts mDesk at every user's logon.
 2. SmartScreen (unsigned): *More info → Run anyway*.
 3. Standard users can't uninstall it or remove the autostart entry.
@@ -200,7 +201,7 @@ To change many employees at once: **Employee list → select → Edit**.
 
 ### 4.4 Ubuntu (preview — not yet tested on Ubuntu)
 
-1. `sudo apt install ./mDesk_0.1.0_amd64.deb` — mDesk then starts at every user's login.
+1. `sudo apt install ./mDesk_<version>_amd64.deb` — mDesk then starts at every user's login.
 2. Employees must log in with **Ubuntu on Xorg** (gear icon on the login screen). On Wayland mDesk
    can't see windows or take screenshots and check-in is refused. To make Xorg the only option:
    `sudo /usr/share/mdesk/force-xorg.sh` (takes effect at the next login).

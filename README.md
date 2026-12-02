@@ -40,11 +40,16 @@ complete. Windows and Ubuntu agents are implemented but not yet tested on real m
 - Employees linked to Frappe HR *Employee* records; shifts in *Shift Type* (recommended).
 - HTTPS for production sites (the agent signs every request; HTTPS protects it in transit).
 
+## Download
+
+Desktop agent installers for macOS, Windows and Ubuntu are on the
+[**Releases**](https://github.com/Midocean-Technologies/mdesk/releases) page.
+
 ## Install (server)
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/<your-org>/mdesk --branch <branch>
+bench get-app https://github.com/Midocean-Technologies/mdesk --branch main
 bench --site your-site.example.com install-app mdesk
 bench --site your-site.example.com migrate
 ```
@@ -59,6 +64,7 @@ the site. Full steps, first-time setup and the desktop agent: **[docs/INSTALLATI
 | [Installation](docs/INSTALLATION.md) | Installing the app and the desktop agent, first-time setup, production checklist |
 | [User guide](docs/USER_GUIDE.md) | Admins, managers and employees: daily use, settings, reports |
 | [Changelog](CHANGELOG.md) | What's in each version |
+| [Releasing](docs/RELEASING.md) | Making a release with installers (maintainers) |
 | [Agent API](docs/AGENT_API.md) | The agent ↔ server contract (developers) |
 | [Agent README](agent/README.md) | Building the desktop agent (developers) |
 | [AGENTS.md](AGENTS.md) | Development rules and architecture (developers, AI agents) |

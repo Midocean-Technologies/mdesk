@@ -62,6 +62,10 @@ Personal devices are always tracked only between check-in and check-out.
   — **not yet built in full or run**.
 - Offline queue: activity and screenshots are kept and sent when the connection is back.
 
+**Releases** — GitHub Releases with installers for macOS (universal `.dmg`), Windows (`.exe` and
+`.msi`) and Ubuntu (`.deb`), a Frappe app package and checksums, built by GitHub Actions from a
+version tag ([docs/RELEASING.md](docs/RELEASING.md)).
+
 ### Not included yet
 
 | Area | Not yet |

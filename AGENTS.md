@@ -40,8 +40,9 @@ macOS, Windows and Ubuntu.
 2. **Do not reopen decisions** in `docs/DECISIONS.md`; ask if you think one is wrong.
 3. **Never run destructive commands on uncommitted work.** `git status` before any `rm`, `mv`,
    `git checkout --`, `git reset`. Never chain a move and a delete.
-4. **Git:** work on `feat/mdesk-v1` (or a feature branch), never commit to `develop` directly.
-   **Commit only when the owner asks. Never push** unless asked.
+4. **Git:** GitHub `Midocean-Technologies/mdesk`, default branch `main` (public repository).
+   Work on a feature branch for larger changes. **Commit only when the owner asks. Never push or
+   tag** unless asked. Releases: [`docs/RELEASING.md`](docs/RELEASING.md).
 5. **`f16.localhost` is a restored production copy.** mDesk is **not** installed there. Install it
    only when the owner asks, and back up first (`bench --site f16.localhost backup`).
 6. **Secrets:** never print or commit passwords, device secrets or tokens. Local logins are in

@@ -169,7 +169,7 @@ pre-approved with an MDM PPPC profile (P3).
 
 ## CI
 
-`.github/workflows/agent.yml` (repo root): macOS 14, Windows, Ubuntu 24.04 → `cargo test`,
+`.github/workflows/agent.yml` (repo root): macOS (latest), Windows, Ubuntu 24.04 → `cargo test`,
 `cargo clippy -D warnings`, `npm run tauri -- build --debug --bundles …`, bundles uploaded as
 artifacts. Runs once the branch is pushed.
 

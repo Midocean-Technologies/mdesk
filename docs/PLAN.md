@@ -2,8 +2,9 @@
 
 ## Current status (2026-12-01)
 
-**v1 built and committed** (`544ee2c`, branch `feat/mdesk-v1`, not pushed). Windows and Ubuntu
-agent work in progress. Not installed on `f16.localhost`.
+**v0.1.0 on GitHub** (`Midocean-Technologies/mdesk`, branch `main`, public). Release workflow ready;
+no release tagged yet. Windows and Ubuntu agents not yet run on real machines. Not installed on
+`f16.localhost`.
 
 | Area | Status |
 |---|---|
@@ -19,7 +20,8 @@ agent work in progress. Not installed on `f16.localhost`.
 | Desktop agent: Windows | ⚠️ implemented (idle, window, browser domain via UI Automation, screenshots, lock detection, per-machine NSIS/MSI with logon autostart); cross-compiles, links and passes clippy here; **never run on Windows** |
 | Desktop agent: Ubuntu (X11) | ⚠️ implemented (x11rb window/idle, screenshots, Wayland detection, .deb with XDG autostart, optional force-xorg script); only the OS module compile-checked; **Docker run blocked** (Docker Desktop image pulls hang) |
 | CI | `.github/workflows/agent.yml` builds and tests on macOS / Windows / Ubuntu once the repo is pushed |
-| Docs | ✅ `README.md` (GitHub), `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` (v0.1.0 scope) |
+| Docs | ✅ `README.md` (GitHub), `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` (v0.1.0 scope), `docs/RELEASING.md` |
+| Releases | ✅ `.github/workflows/release.yml` (tag `v*` → draft GitHub Release: universal dmg, exe + msi, deb, app package, checksums), `scripts/release.py` (bump / check / notes) |
 | Production readiness | ✅ app version 0.1.0; *Add my current IP* + `mdesk_proxy_hops` check for proxies; Live Board shows only people with a computer by default |
 | Installers, signing, auto-update, tamper watchdog | ❌ P3 |
 

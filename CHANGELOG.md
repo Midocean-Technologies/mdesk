@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — Leave on the Live Board (December 2026)
 
 - **Leave on the Live Board:** employees on approved leave today (Frappe HR Leave Application)
   show as **On leave** with the leave type and dates, with their own status chip; a leave applied

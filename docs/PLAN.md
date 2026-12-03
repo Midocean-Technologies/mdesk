@@ -2,7 +2,7 @@
 
 ## Current status (2026-12-01)
 
-**v0.1.0 released** (pre-release) on GitHub: `Midocean-Technologies/mdesk`, tag `v0.1.0`, with the
+**v0.2.0 released** (pre-release; v0.1.0 before it) on GitHub: `Midocean-Technologies/mdesk`, tag `v0.2.0`, with the
 universal macOS dmg, Windows exe + msi, Ubuntu deb, app package and checksums. CI is green on macOS,
 Windows and Ubuntu (build, unit tests, clippy, installers). Windows and Ubuntu agents have not yet
 been run interactively on a real machine. Not installed on `f16.localhost`.
@@ -19,8 +19,8 @@ been run interactively on a real machine. Not installed on `f16.localhost`.
 | Demo data generator | ✅ `mdesk.setup.demo.make_demo` / `refresh_live` |
 | Desktop agent (Tauri): macOS | ✅ built; unit tests + e2e against mock **and** the real server |
 | Desktop agent: Windows | ⚠️ implemented (idle, window, browser domain via UI Automation, screenshots, lock detection, per-machine NSIS/MSI with logon autostart); cross-compiles, links and passes clippy here; **never run on Windows** |
-| Agent 0.2 (unreleased) | ✅ single instance; approval picked up in ~10 s without restart; multi-use break labels; Wayland (GNOME) via the mDesk helper extension + screenshot portal — **Wayland never run on a real session** |
-| Server 0.2 (unreleased) | ✅ default shift fallback, multi-use breaks, App Review + manager classification + daily nudge, capabilities → issues/warnings; onboarding guide with screenshots |
+| Agent 0.2 (released v0.2.0) | ✅ single instance; approval picked up in ~10 s without restart; multi-use break labels; Wayland (GNOME) via the mDesk helper extension + screenshot portal — **Wayland never run on a real session** |
+| Server 0.2 (released v0.2.0) | ✅ default shift fallback, multi-use breaks, App Review + manager classification + daily nudge, capabilities → issues/warnings; onboarding guide with screenshots |
 | Desktop agent: Ubuntu (X11) | ⚠️ implemented (x11rb window/idle, screenshots, Wayland detection, .deb with XDG autostart, optional force-xorg script); only the OS module compile-checked; **Docker run blocked** (Docker Desktop image pulls hang) |
 | CI | `.github/workflows/agent.yml` builds and tests on macOS / Windows / Ubuntu once the repo is pushed |
 | Docs | ✅ `README.md` (GitHub), `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` (v0.1.0 scope), `docs/RELEASING.md` |

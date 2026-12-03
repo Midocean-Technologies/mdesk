@@ -17,6 +17,7 @@
   "screenshots_section",
   "screenshot_interval_minutes",
   "blur_screenshots",
+  "screenshot_quality",
   "column_break_shots",
   "screenshot_retention_days",
   "activity_retention_days",
@@ -219,13 +220,21 @@
    "fieldtype": "Link",
    "label": "Default shift (when none is assigned)",
    "options": "Shift Type"
+  },
+  {
+   "default": "Medium",
+   "description": "Low: 1280 px (smallest files). Medium: 1600 px. High: 1920 px (sharpest). Images are compressed on the computer before upload and stored as WebP.",
+   "fieldname": "screenshot_quality",
+   "fieldtype": "Select",
+   "label": "Screenshot quality",
+   "options": "Low\nMedium\nHigh"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-03 11:33:43.896492",
+ "modified": "2026-12-03 16:56:00.847481",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk Settings",

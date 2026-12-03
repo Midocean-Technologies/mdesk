@@ -97,7 +97,9 @@ Reply (`state`, `shift`, `breaks`, `config` are also returned by every attendanc
     "heartbeat_seconds": 60,
     "upload_seconds": 60,
     "capture_titles": true,
-    "capture_domains": true
+    "capture_domains": true,
+    "screenshot_max_side": 1600,
+    "screenshot_quality": 55
   }
 }
 ```
@@ -165,8 +167,10 @@ Reply: `{"ok": true, "accepted": 12, "duplicates": 0}`.
 Body: `{"id": "<uuid4>", "taken_at": 1764570123, "monitor": 0, "app": "...", "title": "...",
 "domain": "...", "activity_pct": 80, "image": "<base64 JPEG>"}`
 
-One call per monitor. JPEG, longest side at most 1920 px, about 60 % quality. The server makes the
-thumbnail and applies blur when it is enabled.
+One call per monitor. JPEG with the longest side at most `config.screenshot_max_side` and quality
+`config.screenshot_quality` (from the *Screenshot quality* setting: Low 1280/45, Medium 1600/55,
+High 1920/70; agents fall back to 1920/60 when the server sends none). The server stores WebP, makes
+the thumbnail and applies blur when it is enabled.
 
 Errors: `screenshots_disabled`, `not_tracking`, `too_large` (> 4 MB).
 

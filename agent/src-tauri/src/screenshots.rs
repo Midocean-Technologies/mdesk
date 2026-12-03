@@ -146,12 +146,12 @@ fn save(dir: &Path, meta: &ShotMeta, jpeg: &[u8]) -> std::io::Result<()> {
 }
 
 /// Capture every monitor (blocking; call from `spawn_blocking`).
-fn capture_all() -> Result<Vec<(u32, Vec<u8>)>, String> {
+fn capture_all(max_side: u32, quality: u8) -> Result<Vec<(u32, Vec<u8>)>, String> {
     let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (i, m) in monitors.iter().enumerate() {
         match m.capture_image() {
-            Ok(img) => out.push((i as u32, encode_jpeg(&img, MAX_SIDE, JPEG_QUALITY))),
+            Ok(img) => out.push((i as u32, encode_jpeg(&img, max_side, quality))),
             Err(e) => eprintln!("[mdesk] monitor {i} capture failed: {e}"),
         }
     }
@@ -163,11 +163,11 @@ fn capture_all() -> Result<Vec<(u32, Vec<u8>)>, String> {
 }
 
 /// Dev only: a generated 2560×1440 image standing in for monitor 0.
-fn fake_capture() -> Result<Vec<(u32, Vec<u8>)>, String> {
+fn fake_capture(max_side: u32, quality: u8) -> Result<Vec<(u32, Vec<u8>)>, String> {
     let img = RgbaImage::from_fn(2560, 1440, |x, y| {
         image::Rgba([(x % 256) as u8, (y % 256) as u8, 160, 255])
     });
-    Ok(vec![(0, encode_jpeg(&img, MAX_SIDE, JPEG_QUALITY))])
+    Ok(vec![(0, encode_jpeg(&img, max_side, quality))])
 }
 
 enum Shot {
@@ -191,11 +191,12 @@ pub async fn screenshot_loop(shared: Arc<Shared>) {
             continue;
         }
         // Permission, lock state and the capture itself may block (D-Bus / portal on Linux).
+        let (max_side, quality) = cfg.shot_encoding();
         let fake = shared.fake_screen;
         let s = shared.clone();
         let outcome = tokio::task::spawn_blocking(move || {
             if fake {
-                return Shot::Taken(fake_capture());
+                return Shot::Taken(fake_capture(max_side, quality));
             }
             if !s.platform.can_capture_screen() {
                 return Shot::NoPermission;
@@ -208,10 +209,10 @@ pub async fn screenshot_loop(shared: Arc<Shared>) {
                 Some(Ok(images)) => Ok(images
                     .iter()
                     .enumerate()
-                    .map(|(i, img)| (i as u32, encode_jpeg(img, MAX_SIDE, JPEG_QUALITY)))
+                    .map(|(i, img)| (i as u32, encode_jpeg(img, max_side, quality)))
                     .collect()),
                 Some(Err(e)) => Err(e),
-                None => objc_pool(capture_all),
+                None => objc_pool(move || capture_all(max_side, quality)),
             })
         })
         .await;

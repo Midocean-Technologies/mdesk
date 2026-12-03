@@ -12,7 +12,7 @@ from mdesk.exceptions import AgentError
 from mdesk.services import activity as activity_service
 from mdesk.services import devices, network, screenshots, shift, workday
 from mdesk.services.settings import effective, get_settings
-from mdesk.utils import now, to_epoch
+from mdesk.utils import now, now_epoch, to_epoch
 
 API_VERSION = 1
 
@@ -41,7 +41,7 @@ def _respond(fn, method: str | None, auth: bool = True) -> dict:
 	finally:
 		# Back to Guest so no session is saved or cookie set for this request.
 		frappe.set_user(user)
-	result["server_time"] = now().timestamp()
+	result["server_time"] = now_epoch()
 	result["api_version"] = API_VERSION
 	return result
 
@@ -97,6 +97,7 @@ def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
 	track_now = (
 		approved and bool(device.policy_accepted_on) and workday.is_tracking_time(device.employee, eff, at)
 	)
+	shot_side, shot_quality = screenshots.quality_for(settings.get("screenshot_quality"))
 	result = {
 		"device_status": device.status,
 		"employee": {"id": device.employee, "name": eff.employee_name},
@@ -118,6 +119,8 @@ def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
 			"upload_seconds": 60,
 			"capture_titles": eff.capture_titles,
 			"capture_domains": eff.capture_domains,
+			"screenshot_max_side": shot_side,
+			"screenshot_quality": shot_quality,
 		},
 	}
 	if extra:

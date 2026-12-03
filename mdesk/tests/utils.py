@@ -6,6 +6,7 @@ import frappe
 
 from mdesk.services.activity import clear_rules_cache
 from mdesk.services.devices import DEVICE_FIELDS
+from mdesk.utils import to_epoch
 
 # A fixed Monday in the past so shift and break windows are predictable.
 DAY = datetime(2026, 11, 16).date()
@@ -152,8 +153,8 @@ def segment(start: datetime, seconds: int = 60, app="Code", domain="", title="",
 	active = seconds - idle if active is None else active
 	return {
 		"id": str(uuid.uuid4()),
-		"start": start.timestamp(),
-		"end": start.timestamp() + seconds,
+		"start": to_epoch(start),
+		"end": to_epoch(start) + seconds,
 		"app": app,
 		"domain": domain,
 		"title": title,

@@ -1,5 +1,6 @@
 """Small helpers shared by mDesk services (time conversion, codes, constants)."""
 
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -28,6 +29,13 @@ def _tz() -> ZoneInfo:
 def now() -> datetime:
 	"""Current time in the system timezone, naive, whole seconds (how Frappe stores Datetime)."""
 	return now_datetime().replace(microsecond=0)
+
+
+def now_epoch() -> float:
+	"""Real unix time. Never use `now().timestamp()`: `now()` is naive *system-timezone* time and
+	`.timestamp()` reads a naive datetime in the *server OS* timezone, which is UTC on Frappe Cloud
+	(that bug put every agent timestamp 5.5 hours in the future on an Asia/Kolkata site)."""
+	return time.time()
 
 
 def from_epoch(ts: float) -> datetime:

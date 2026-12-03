@@ -36,6 +36,7 @@ SETTINGS_DEFAULTS = {
 	"capture_domains": 1,
 	"screenshot_interval_minutes": 10,
 	"screenshot_retention_days": 7,
+	"screenshot_quality": "Medium",
 	"activity_retention_days": 90,
 	"employee_can_see_timeline": 1,
 	"employee_can_see_screenshots": 1,

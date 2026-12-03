@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2 — Frappe Cloud clock fix, smaller screenshots (December 2026)
+
+- **Fix — no activity or screenshots on Frappe Cloud:** the server sent agents a clock 5.5 hours
+  ahead when the server machine runs in UTC and the site in another timezone (e.g. Asia/Kolkata), so
+  every activity segment and screenshot looked like it was in the future and was dropped (work days
+  showed 100 % offline; App Review stayed empty). Server-side fix; connected agents correct their
+  clock on the next reply. Activity from before the fix can't be recovered.
+- **Smaller screenshots:** new *Screenshot quality* setting (Low 1280 px, Medium 1600 px — default,
+  High 1920 px). Agents 0.2.2+ compress to that size and quality before upload; the server stores
+  WebP (about a third smaller than JPEG).
+- **Less noise:** *IP Changed* is logged at most once an hour per computer (mobile networks change
+  IP every few minutes).
+
 ## 0.2.1 — Leave on the Live Board (December 2026)
 
 - **Leave on the Live Board:** employees on approved leave today (Frappe HR Leave Application)

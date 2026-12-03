@@ -17,7 +17,7 @@ from frappe.utils import add_days, get_datetime, getdate
 
 from mdesk.services import activity, devices, jobs, screenshots, workday
 from mdesk.services.events import log_event
-from mdesk.utils import now
+from mdesk.utils import now, to_epoch
 
 COMPANY_FALLBACK = None
 SHIFT = "General"
@@ -327,8 +327,8 @@ def _segments(profile, start, end, rng, offline_after=None):
 		segs.append(
 			{
 				"id": str(uuid.uuid4()),
-				"start": t.timestamp(),
-				"end": (t + timedelta(seconds=60)).timestamp(),
+				"start": to_epoch(t),
+				"end": to_epoch(t + timedelta(seconds=60)),
 				"app": app[0],
 				"domain": app[1],
 				"title": app[2],
@@ -384,7 +384,7 @@ def _shots(device, profile, who, periods, rng, every=10):
 				device,
 				{
 					"id": str(uuid.uuid4()),
-					"taken_at": at.timestamp(),
+					"taken_at": to_epoch(at),
 					"monitor": 0,
 					"app": app[0],
 					"domain": app[1],

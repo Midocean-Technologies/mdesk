@@ -33,7 +33,7 @@ def client_ip() -> str:
 		parts = [p.strip() for p in forwarded.split(",") if p.strip()]
 		if len(parts) >= hops:
 			return parts[-hops]
-	return frappe.local.request_ip or ""
+	return getattr(frappe.local, "request_ip", None) or ""
 
 
 def has_work_from_home_request(employee: str, on_date) -> bool:

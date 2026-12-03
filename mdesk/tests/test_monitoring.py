@@ -20,6 +20,7 @@ from mdesk.tests.utils import (
 	set_settings,
 	tiny_jpeg_b64,
 )
+from mdesk.utils import to_epoch
 
 
 def rule(rule_type, pattern, category, applies_to="Everyone", department=None, employee=None):
@@ -167,7 +168,7 @@ class TestScreenshots(MonitoringBase):
 
 		return {
 			"id": str(uuid.uuid4()),
-			"taken_at": when.timestamp(),
+			"taken_at": to_epoch(when),
 			"app": "Code",
 			"image": tiny_jpeg_b64(),
 			**extra,
@@ -573,3 +574,84 @@ class TestLiveBoardLeave(MonitoringBase):
 		self.assertTrue(found[self.employee]["half_day"])
 		# a half day off doesn't replace the status
 		self.assertEqual(self.card(self.employee)["status"], "Not Checked In")
+
+
+class TestServerClockInUTC(MonitoringBase):
+	"""Frappe Cloud servers run in UTC while the site uses another timezone (e.g. Asia/Kolkata)."""
+
+	def test_agent_sees_real_time_when_server_os_is_utc(self):
+		import os
+		import time as time_module
+
+		from mdesk.api.agent import _respond
+		from mdesk.utils import from_epoch, now_epoch
+
+		old_tz = os.environ.get("TZ")
+		os.environ["TZ"] = "UTC"
+		time_module.tzset()
+		try:
+			self.assertLess(abs(now_epoch() - time_module.time()), 1)
+			self.assertEqual(from_epoch(to_epoch(at(10, 0))), at(10, 0))
+			reply = _respond(lambda device, payload, ip: {}, None, auth=False)
+			# before the fix this was 5.5 hours ahead on an Asia/Kolkata site
+			self.assertLess(abs(reply["server_time"] - time_module.time()), 5)
+
+			workday.check_in(self.device, OFFICE_IP, at(9, 0))
+			out = activity.ingest(self.device, [segment(at(9, 1))], at=at(9, 5))
+			self.assertEqual(out["accepted"], 1)
+		finally:
+			if old_tz is None:
+				os.environ.pop("TZ", None)
+			else:
+				os.environ["TZ"] = old_tz
+			time_module.tzset()
+
+
+class TestIpChangeNoise(MonitoringBase):
+	def test_ip_changes_logged_at_most_hourly(self):
+		workday.check_in(self.device, OFFICE_IP, at(9, 0))
+		frappe.db.set_value("mDesk Device", self.device.name, "last_ip", "203.0.113.1")
+		for minute, ip in ((1, "203.0.113.2"), (2, "203.0.113.3"), (30, "203.0.113.4")):
+			devices.heartbeat(device_row(self.device.name), {}, ip, at=at(9, minute))
+		self.assertEqual(
+			frappe.db.count("mDesk Agent Event", {"device": self.device.name, "event_type": "IP Changed"}), 1
+		)
+		devices.heartbeat(device_row(self.device.name), {}, "203.0.113.9", at=at(10, 5))
+		self.assertEqual(
+			frappe.db.count("mDesk Agent Event", {"device": self.device.name, "event_type": "IP Changed"}), 2
+		)
+
+
+class TestScreenshotCompression(MonitoringBase):
+	def test_stored_as_webp_at_the_chosen_size(self):
+		import base64
+		import uuid
+		from io import BytesIO
+
+		from PIL import Image
+
+		from mdesk.api.agent import _full_state
+
+		set_settings(screenshot_quality="Low")
+		big = BytesIO()
+		Image.new("RGB", (2400, 1500), (40, 90, 160)).save(big, format="JPEG", quality=90)
+		workday.check_in(self.device, OFFICE_IP, at(9, 0))
+		out = screenshots.save(
+			self.device,
+			{
+				"id": str(uuid.uuid4()),
+				"taken_at": to_epoch(at(9, 5)),
+				"app": "Code",
+				"image": base64.b64encode(big.getvalue()).decode(),
+			},
+			at=at(9, 6),
+		)
+		doc = frappe.get_doc("mDesk Screenshot", out["screenshot"])
+		self.assertTrue(doc.image.endswith(".webp"))
+		file = frappe.get_doc("File", {"file_url": doc.image})
+		with Image.open(BytesIO(file.get_content())) as img:
+			self.assertEqual(max(img.size), 1280)
+		config = _full_state(device_row(self.device.name))["config"]
+		self.assertEqual((config["screenshot_max_side"], config["screenshot_quality"]), (1280, 45))
+		set_settings(screenshot_quality="Medium")
+		screenshots.delete([doc.name])

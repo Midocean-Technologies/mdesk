@@ -11,17 +11,31 @@ from mdesk.exceptions import AgentError
 from mdesk.services import workday
 from mdesk.services.activity import Locator, RuleMatcher, normalize_domain, valid_id
 from mdesk.services.settings import effective, get_settings
-from mdesk.utils import TRACK_CHECKIN, from_epoch, now
+from mdesk.utils import TRACK_CHECKIN, from_epoch, now, to_epoch
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_SIDE = 1920
 THUMB_SIDE = 360
 
+# Screenshot quality setting → (longest side in px, quality). The agent encodes JPEG at these values
+# before upload; the server stores WebP (about a third smaller than JPEG at the same quality).
+QUALITY = {"Low": (1280, 45), "Medium": (1600, 55), "High": (1920, 70)}
 
-def _jpeg(img, quality: int) -> bytes:
+
+def quality_for(setting: str | None) -> tuple[int, int]:
+	return QUALITY.get(setting or "Medium", QUALITY["Medium"])
+
+
+def _encode(img, quality: int) -> tuple[bytes, str]:
+	"""WebP when Pillow supports it, else JPEG. Returns (bytes, file extension)."""
+	from PIL import features
+
 	out = BytesIO()
+	if features.check("webp"):
+		img.save(out, format="WEBP", quality=quality, method=4)
+		return out.getvalue(), "webp"
 	img.save(out, format="JPEG", quality=quality, optimize=True)
-	return out.getvalue()
+	return out.getvalue(), "jpg"
 
 
 def _attach(doc_name: str, field: str, content: bytes, file_name: str) -> str:
@@ -66,13 +80,14 @@ def save(device, payload: dict, at=None) -> dict:
 	if len(data) > MAX_BYTES:
 		raise AgentError("too_large", "Screenshot is larger than 4 MB.")
 
-	taken = from_epoch(flt(payload.get("taken_at")) or at.timestamp())
+	taken = from_epoch(flt(payload.get("taken_at")) or to_epoch(at))
 	work_day_name, outside = Locator(device.employee).locate(taken, at)
 	if outside and eff.tracking_mode == TRACK_CHECKIN:
 		raise AgentError("not_tracking", "Screenshots are taken only while you are checked in.")
 
 	img = img.convert("RGB")
-	img.thumbnail((MAX_SIDE, MAX_SIDE))
+	max_side, quality = quality_for(get_settings().get("screenshot_quality"))
+	img.thumbnail((max_side, max_side))
 	if eff.blur:
 		img = img.filter(ImageFilter.GaussianBlur(radius=max(6, img.width // 160)))
 	thumb = img.copy()
@@ -101,14 +116,13 @@ def save(device, payload: dict, at=None) -> dict:
 	)
 	doc.insert(ignore_permissions=True, set_name=sid)
 	stamp = taken.strftime("%Y%m%d-%H%M%S")
+	full, ext = _encode(img, quality)
+	small, small_ext = _encode(thumb, max(40, quality - 10))
+	base = f"{device.employee}-{stamp}-{doc.monitor}"
 	doc.db_set(
 		{
-			"image": _attach(
-				doc.name, "image", _jpeg(img, 70), f"{device.employee}-{stamp}-{doc.monitor}.jpg"
-			),
-			"thumbnail": _attach(
-				doc.name, "thumbnail", _jpeg(thumb, 65), f"{device.employee}-{stamp}-{doc.monitor}-t.jpg"
-			),
+			"image": _attach(doc.name, "image", full, f"{base}.{ext}"),
+			"thumbnail": _attach(doc.name, "thumbnail", small, f"{base}-t.{small_ext}"),
 		},
 		update_modified=False,
 	)

@@ -14,7 +14,7 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from mdesk.exceptions import AgentError
 from mdesk.services.events import log_event
 from mdesk.services.settings import get_settings
-from mdesk.utils import ACTIVE_STATUSES, now
+from mdesk.utils import ACTIVE_STATUSES, now, now_epoch
 
 DOCTYPE = "mDesk Device"
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -135,7 +135,7 @@ def authenticate(method: str) -> frappe._dict:
 	if device.status == "Blocked":
 		raise AgentError("device_revoked", _("This computer has been blocked by your admin."), 401)
 	try:
-		skew = float(timestamp) - now().timestamp()
+		skew = float(timestamp) - now_epoch()
 	except ValueError:
 		raise AgentError("auth_failed", "Invalid timestamp.", 401)
 	if abs(skew) > MAX_SKEW_SECONDS:
@@ -177,6 +177,19 @@ ISSUE_TEXT = {
 	"active_window_unavailable": "Can't see the app in use (GNOME on Wayland: enable the mDesk extension)",
 	"idle_unavailable": "Can't read idle time",
 }
+
+
+def _recent_event(device_name: str, event_type: str, at, minutes: int = 60) -> bool:
+	return bool(
+		frappe.db.exists(
+			"mDesk Agent Event",
+			{
+				"device": device_name,
+				"event_type": event_type,
+				"occurred_at": (">=", at - timedelta(minutes=minutes)),
+			},
+		)
+	)
 
 
 def heartbeat(device: frappe._dict, payload: dict, ip: str, at=None) -> frappe._dict:
@@ -222,7 +235,13 @@ def heartbeat(device: frappe._dict, payload: dict, ip: str, at=None) -> frappe._
 			at=at,
 			details={"issues": issues},
 		)
-	if work_day and device.last_ip and device.last_ip != ip:
+	if (
+		work_day
+		and device.last_ip
+		and device.last_ip != ip
+		and not _recent_event(device.name, "IP Changed", at)
+	):
+		# Mobile networks change IP every few minutes: log at most one IP change per hour.
 		log_event(
 			"IP Changed",
 			employee=device.employee,

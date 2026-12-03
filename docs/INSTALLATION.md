@@ -89,6 +89,7 @@ Open **mDesk → Settings**. The defaults suit most companies:
 | Record window titles / website domains | On / On | Domains only — never full addresses |
 | Screenshot every (minutes) | 10 | 0 turns screenshots off |
 | Blur screenshots | Off | |
+| Screenshot quality | Medium | Low 1280 px · Medium 1600 px · High 1920 px. Agents compress before upload; stored as WebP |
 | Keep screenshots for (days) | 7 | Screenshots marked **Keep** are never deleted automatically |
 | Keep activity details for (days) | 90 | Daily totals are kept forever |
 | Employees can see their own timeline / screenshots | On / On | Can be overridden per employee |

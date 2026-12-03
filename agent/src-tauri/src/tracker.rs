@@ -37,6 +37,10 @@ pub struct TrackConfig {
     pub upload_seconds: u64,
     pub capture_titles: bool,
     pub capture_domains: bool,
+    /// Longest side of an uploaded screenshot (server setting *Screenshot quality*).
+    pub screenshot_max_side: u32,
+    /// JPEG quality of an uploaded screenshot (server setting *Screenshot quality*).
+    pub screenshot_quality: u8,
 }
 
 impl Default for TrackConfig {
@@ -51,6 +55,8 @@ impl Default for TrackConfig {
             upload_seconds: 60,
             capture_titles: true,
             capture_domains: true,
+            screenshot_max_side: crate::screenshots::MAX_SIDE,
+            screenshot_quality: crate::screenshots::JPEG_QUALITY,
         }
     }
 }
@@ -63,6 +69,14 @@ impl TrackConfig {
 
     pub fn sample_step(&self) -> u64 {
         self.sample_seconds.clamp(1, 60)
+    }
+
+    /// (longest side, JPEG quality) for screenshots, kept within safe bounds.
+    pub fn shot_encoding(&self) -> (u32, u8) {
+        (
+            self.screenshot_max_side.clamp(640, 2560),
+            self.screenshot_quality.clamp(30, 90),
+        )
     }
 }
 
@@ -534,5 +548,15 @@ mod tests {
         assert_eq!(c.sample_step(), 1);
         assert_eq!(c.idle_threshold_seconds, 300);
         assert!(!TrackConfig::from_value(None).track_now);
+        // Screenshot encoding: server values, clamped; older servers send none.
+        assert_eq!(TrackConfig::from_value(None).shot_encoding(), (1920, 60));
+        let c = TrackConfig::from_value(Some(
+            &json!({"screenshot_max_side": 1600, "screenshot_quality": 55}),
+        ));
+        assert_eq!(c.shot_encoding(), (1600, 55));
+        let c = TrackConfig::from_value(Some(
+            &json!({"screenshot_max_side": 100, "screenshot_quality": 5}),
+        ));
+        assert_eq!(c.shot_encoding(), (640, 30));
     }
 }

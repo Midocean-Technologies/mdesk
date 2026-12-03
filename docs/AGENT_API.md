@@ -58,6 +58,7 @@ Body:
   "os_version": "macOS 26.2",
   "session_type": "aqua|windows|x11|wayland",
   "permissions": {"screen_recording": true, "accessibility": true},
+  "capabilities": {"screenshots": true, "active_window": true, "idle": true},
   "idle_seconds": 12,
   "current": {"app": "Google Chrome", "title": "...", "domain": "github.com"},
   "tracking": true,
@@ -74,7 +75,7 @@ Reply (`state`, `shift`, `breaks`, `config` are also returned by every attendanc
   "device_status": "Pending Approval|Approved|Blocked",
   "employee": {"id": "HR-EMP-00001", "name": "Asha Rao"},
   "policy": {"accepted": false, "text": "<html>"},
-  "monitoring": {"ok": true, "issues": ["screen_recording_missing", "wayland_session"]},
+  "monitoring": {"ok": true, "issues": [], "warnings": ["active_window_unavailable"]},
   "state": {
     "status": "Not Checked In|Working|On Break|Checked Out",
     "work_day": "HR-EMP-00001-2026-12-01",
@@ -85,6 +86,7 @@ Reply (`state`, `shift`, `breaks`, `config` are also returned by every attendanc
   "shift": {"name": "General", "start": 1764561600.0, "end": 1764594000.0,
             "check_in_opens": 1764558000.0, "check_in_closes": 1764597600.0},
   "breaks": [{"break_type": "Lunch", "max_minutes": 45, "remaining_today": 1,
+              "allow_multiple": false, "remaining_minutes": 45,
               "window_start": "13:00", "window_end": "14:30"}],
   "config": {
     "track_now": true,
@@ -103,9 +105,29 @@ Reply (`state`, `shift`, `breaks`, `config` are also returned by every attendanc
 `shift` is `null` when the employee has no shift today. `config.track_now` is the only switch the
 agent needs: sample activity and take screenshots only while it is `true`.
 
-`monitoring.issues` is a list of **codes**: `screen_recording_missing`, `wayland_session`. The agent
-shows its own text and fix-it button for each. `permissions.accessibility` is informational only and
-never blocks check-in.
+**Monitoring (since agent 0.2).** The agent reports what it can actually do in `capabilities`
+(screenshots, the active window, idle time). The server answers with two lists of **codes**; the
+agent shows its own text and fix-it button for each:
+
+| Code | List | Meaning |
+|---|---|---|
+| `screen_recording_missing` | `issues` (blocks check-in when the setting is on) | No screenshots: macOS permission off, or the Wayland screenshot portal was refused |
+| `active_window_unavailable` | `warnings` | The agent can't see the app in front (e.g. GNOME on Wayland without the mDesk Shell extension); activity is still counted, but not per app |
+| `idle_unavailable` | `warnings` | The agent can't read idle time; all tracked time counts as active |
+| `wayland_session` | `issues` | Only for agents older than 0.2 (no `capabilities`) on Wayland |
+
+`monitoring.ok` is false when `issues` is not empty. `permissions.accessibility` is informational
+only and never blocks check-in. Wayland is supported on GNOME (Ubuntu 24.04) since agent 0.2.
+
+**Breaks.** `remaining_today` is how many more breaks of that type can start today (0 = none).
+When `allow_multiple` is true the break can be taken any number of times and `max_minutes` is the
+**daily total**: `remaining_minutes` is what is left, `remaining_today` is 1 while minutes remain.
+For other breaks `remaining_minutes` equals `max_minutes` while a break is left, else 0.
+`current_break.max_minutes` is the limit for the break in progress (for multi-use breaks: the
+minutes that were left when it started).
+
+**Device approval.** While `device_status` is `Pending Approval` the agent sends a heartbeat every
+10 seconds and switches to the main screen as soon as the reply says `Approved` — no restart.
 
 ### `accept_policy`
 
@@ -121,7 +143,8 @@ Reply: same shape as `heartbeat` plus `"message"` (text to show the employee).
 Error codes: `device_not_approved`, `policy_not_accepted`, `monitoring_unavailable`,
 `employee_inactive`, `monitoring_disabled`, `outside_network`, `no_shift`, `check_in_not_open`,
 `check_in_closed`, `already_checked_in`, `not_checked_in`, `already_checked_out`, `on_break`,
-`not_on_break`, `break_not_allowed`, `break_window`, `break_limit`.
+`not_on_break`, `break_not_allowed`, `break_window`, `break_limit` (no breaks — or, for multi-use
+breaks, no minutes — left today).
 
 The server uses **its own clock** and **the IP it sees** for every attendance action.
 

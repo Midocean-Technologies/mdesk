@@ -311,5 +311,5 @@ scheduler_events = {
 		"*/5 * * * *": ["mdesk.services.jobs.check_offline"],
 		"*/15 * * * *": ["mdesk.services.jobs.auto_check_out"],
 	},
-	"daily": ["mdesk.services.jobs.purge_old_data"],
+	"daily": ["mdesk.services.jobs.purge_old_data", "mdesk.services.jobs.notify_new_suggestions"],
 }

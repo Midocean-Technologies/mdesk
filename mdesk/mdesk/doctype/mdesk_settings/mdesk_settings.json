@@ -28,6 +28,7 @@
   "network_mode",
   "wfh_allows_anywhere",
   "require_shift",
+  "default_shift",
   "column_break_att",
   "block_if_monitoring_unavailable",
   "offline_alert_minutes",
@@ -211,13 +212,20 @@
    "fieldname": "policy_text",
    "fieldtype": "Text Editor",
    "label": "Policy shown to employees"
+  },
+  {
+   "description": "Used when an employee has no Shift Assignment and no Default Shift on their Employee record.",
+   "fieldname": "default_shift",
+   "fieldtype": "Link",
+   "label": "Default shift (when none is assigned)",
+   "options": "Shift Type"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-01 12:06:59.450247",
+ "modified": "2026-12-03 11:33:43.896492",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk Settings",

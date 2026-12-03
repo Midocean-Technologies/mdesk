@@ -95,6 +95,7 @@ Open **mDesk → Settings**. The defaults suit most companies:
 | Allowed networks | Office Networks | Or *Anywhere* |
 | Approved Work From Home request allows any network | On | Uses Frappe HR *Attendance Request* (reason Work From Home, submitted) |
 | Check-in needs a shift | On | Turn off if your employees have no shifts |
+| Default shift (when none is assigned) | — | Used when an employee has no Shift Assignment and no Default Shift on the Employee record |
 | Block check-in when monitoring can't work | On | e.g. screen recording permission off, Ubuntu on Wayland |
 | Alert when the agent is offline for (minutes) | 10 | |
 | Check out automatically after offline for (minutes) | 0 (never) | |
@@ -141,16 +142,21 @@ header. Check that an employee can't fake it:
   Assignment** or **Default Shift**.
 - On each Shift Type, the **mDesk breaks** table lists the breaks allowed in that shift and an
   optional time window (e.g. Lunch 12:30–15:00). Empty = every enabled break type is allowed.
-- **mDesk → Break Types**: name, max minutes, times per day, paid or not.
+- **mDesk → Break Types**: name, max minutes, times per day, paid or not. Tick **Allow multiple
+  breaks** to let people take it as often as they like; *Max minutes* is then the daily total.
+- No shift for someone? Set **Default shift** in mDesk Settings; it is used when an employee has
+  no Shift Assignment and no Default Shift (Frappe HR auto attendance still uses the Employee's
+  own shift).
 - Recommended for Frappe HR auto attendance on the Shift Type: *Determine check-in and check-out*
   = **Strictly based on Log Type in Employee Checkin**, and *Working hours calculation* = **Every
   Valid Check-in and Check-out** (so breaks are not counted as work).
 
 ### 3.6 Productive / unproductive apps and websites
 
-**mDesk → App & Website Rules.** Add rules for your common tools, or wait a day and classify what
-appears as **Uncategorised** (filter the list by *Category = Uncategorised*, select, *Edit →
-Category*). A rule applies to everyone, one department, or one employee — the most specific wins,
+**mDesk → App Review.** Apps and websites your team uses appear here as suggestions (with usage
+and who used them first); managers and admins pick a category for everyone or one department.
+Managers and admins get a daily notification when new ones arrive. Rules can also be added by
+hand in **mDesk → App & Website Rules**. A rule applies to everyone, one department, or one employee — the most specific wins,
 and a website rule wins over the browser app.
 
 ### 3.7 Per-employee overrides
@@ -199,12 +205,28 @@ To change many employees at once: **Employee list → select → Edit**.
 3. Standard users can't uninstall it or remove the autostart entry.
 4. For many PCs, deploy the `.msi` with Intune or Group Policy.
 
-### 4.4 Ubuntu (preview — not yet tested on Ubuntu)
+### 4.4 Ubuntu (preview — not yet tested on a real machine)
 
 1. `sudo apt install ./mDesk_<version>_amd64.deb` — mDesk then starts at every user's login.
-2. Employees must log in with **Ubuntu on Xorg** (gear icon on the login screen). On Wayland mDesk
-   can't see windows or take screenshots and check-in is refused. To make Xorg the only option:
-   `sudo /usr/share/mdesk/force-xorg.sh` (takes effect at the next login).
+2. **Xorg session** (*Ubuntu on Xorg* on the login screen): everything works with no extra steps.
+3. **Wayland session** (Ubuntu 24.04 default, GNOME), agent 0.2 or later:
+   - **Which app is in front** comes from a small GNOME extension the package installs,
+     *mDesk helper* (`mdesk-helper@mdesk.app`). It only tells mDesk the focused window's app,
+     title and process id. mDesk turns it on for the user automatically; it takes effect after
+     logging out and in. To turn it on for every user (and optionally stop them turning it off):
+
+     ```bash
+     sudo /usr/share/mdesk/enable-gnome-extension.sh          # default for all users
+     sudo /usr/share/mdesk/enable-gnome-extension.sh --lock   # and lock it on
+     ```
+
+     Without it, time is still counted but not per app (the agent and the device show a warning).
+   - **Screenshots** go through Ubuntu's screenshot permission: the first time, Ubuntu asks the
+     employee to allow mDesk (the agent's **Allow screenshots** button asks again). If it is
+     refused, check-in is blocked when *Block check-in when monitoring can't work* is on.
+   - **Idle time** comes from GNOME directly.
+   - Other Wayland desktops (KDE): idle time works; which app is in front is not available.
+4. To use Xorg only instead: `sudo /usr/share/mdesk/force-xorg.sh` (takes effect at the next login).
 
 ### 4.5 Connect a computer
 

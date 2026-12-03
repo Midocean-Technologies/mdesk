@@ -17,7 +17,10 @@
   "employee",
   "enabled",
   "auto_created",
-  "first_seen"
+  "first_seen",
+  "first_seen_by",
+  "reviewed_by",
+  "reviewed_on"
  ],
  "fields": [
   {
@@ -95,12 +98,32 @@
    "fieldtype": "Datetime",
    "label": "First seen",
    "read_only": 1
+  },
+  {
+   "fieldname": "first_seen_by",
+   "fieldtype": "Link",
+   "label": "First seen with",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed on",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 12:07:00.957183",
+ "modified": "2026-12-03 11:33:44.644815",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk App Rule",
@@ -127,11 +150,13 @@
    "write": 1
   },
   {
+   "create": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "mDesk Manager"
+   "role": "mDesk Manager",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",

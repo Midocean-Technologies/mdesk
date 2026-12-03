@@ -9,7 +9,7 @@ use tokio::sync::Notify;
 
 use crate::api::{ApiClient, Clock, Credentials, AGENT_VERSION};
 use crate::config::AgentConfig;
-use crate::os::{ActiveWindow, Permissions, Platform};
+use crate::os::{ActiveWindow, Capabilities, Permissions, Platform};
 use crate::tracker::{JsonlQueue, Segment, TrackConfig, MAX_QUEUED_SEGMENTS};
 
 #[derive(Debug, Clone)]
@@ -37,6 +37,8 @@ pub struct Shared {
     connection: RwLock<Option<(String, String)>>,
     notice: RwLock<Option<Notice>>,
     current: RwLock<(ActiveWindow, String, Option<u64>)>,
+    capabilities: RwLock<Option<Capabilities>>,
+    session_type: RwLock<String>,
     tracking: AtomicBool,
     segments: Mutex<JsonlQueue<Segment>>,
     active_samples: AtomicU64,
@@ -64,6 +66,8 @@ impl Shared {
             connection: RwLock::new(None),
             notice: RwLock::new(None),
             current: RwLock::new((ActiveWindow::default(), String::new(), None)),
+            capabilities: RwLock::new(None),
+            session_type: RwLock::new(String::new()),
             tracking: AtomicBool::new(false),
             segments: Mutex::new(segments),
             active_samples: AtomicU64::new(0),
@@ -148,6 +152,37 @@ impl Shared {
         *self.connection.write().unwrap() = None;
     }
 
+    /// Forget the last server reply (new enrolment): nothing from the old device may leak into
+    /// the new one, e.g. a stale `config.track_now`.
+    pub fn reset_reply(&self) {
+        *self.reply.write().unwrap() = None;
+        *self.track.write().unwrap() = TrackConfig::default();
+        *self.connection.write().unwrap() = None;
+    }
+
+    pub fn device_status(&self) -> Option<String> {
+        self.reply_field("device_status")
+            .and_then(|v| v.as_str().map(str::to_string))
+    }
+
+    /// The server said this computer must enrol again (unknown device / secret removed /
+    /// blocked).
+    pub fn needs_reenrolment(&self) -> bool {
+        matches!(
+            self.connection
+                .read()
+                .unwrap()
+                .as_ref()
+                .map(|(c, _)| c.as_str()),
+            Some("auth_failed") | Some("device_revoked")
+        )
+    }
+
+    pub fn set_capabilities(&self, caps: Capabilities, session_type: String) {
+        *self.capabilities.write().unwrap() = Some(caps);
+        *self.session_type.write().unwrap() = session_type;
+    }
+
     pub fn reply_field(&self, key: &str) -> Option<Value> {
         self.reply
             .read()
@@ -158,10 +193,7 @@ impl Shared {
     }
 
     pub fn device_approved(&self) -> bool {
-        self.reply_field("device_status")
-            .and_then(|v| v.as_str().map(str::to_string))
-            .as_deref()
-            == Some("Approved")
+        self.device_status().as_deref() == Some("Approved")
     }
 
     pub fn work_status(&self) -> String {
@@ -264,6 +296,9 @@ impl Shared {
             "employee_name": cfg.employee_name,
             "agent_version": AGENT_VERSION,
             "os": self.platform.os_name(),
+            "session_type": self.session_type.read().unwrap().clone(),
+            "capabilities": *self.capabilities.read().unwrap(),
+            "needs_reenrolment": self.needs_reenrolment(),
             "reply": *self.reply.read().unwrap(),
             "server_offset": self.clock.offset(),
             "last_sync": *self.last_sync.read().unwrap(),

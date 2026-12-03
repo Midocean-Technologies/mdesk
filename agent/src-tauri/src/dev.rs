@@ -2,7 +2,8 @@
 //! end-to-end test against `dev/mock_server.py`. It calls the same actions as the window.
 //!
 //! Steps are separated by `;`: `enroll <url> <code>`, `accept`, `heartbeat`, `check_in`,
-//! `start_break <type>`, `end_break`, `check_out`, `wait <seconds>`, `flush`, `status`, `exit`.
+//! `start_break <type>`, `end_break`, `check_out`, `wait <seconds>`, `flush`, `status`,
+//! `breaks` (the tray's break labels), `exit`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -84,11 +85,28 @@ pub fn spawn_script(app: AppHandle, shared: Arc<Shared>, script: String) {
                         left.0, left.1
                     ))
                 }
+                "breaks" => {
+                    let labels: Vec<String> = shared
+                        .reply_field("breaks")
+                        .and_then(|b| b.as_array().cloned())
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|b| {
+                            let (label, on) = crate::labels::break_label(b);
+                            format!("{label}{}", if on { "" } else { " [off]" })
+                        })
+                        .collect();
+                    Ok(labels.join(" | "))
+                }
                 "status" => {
                     let s = shared.status_json();
                     Ok(format!(
-                        "tracking={} permissions={} queue={} offset={:.1}s connection={}",
+                        "device_status={} work={} tracking={} capabilities={} warnings={} permissions={} queue={} offset={:.1}s connection={}",
+                        s["reply"]["device_status"],
+                        s["reply"]["state"]["status"],
                         s["tracking"],
+                        s["capabilities"],
+                        s["reply"]["monitoring"]["warnings"],
                         s["permissions"],
                         s["queue"],
                         s["server_offset"],

@@ -18,3 +18,8 @@ Newest at the bottom.
 | D11 | 2026-12-01 | Licence **GPL-3.0**, same as Implement Hub (chosen by default; the owner can change it before release). |
 | D12 | 2026-12-01 | Technical: settings live in **mDesk Settings + an mDesk tab on Employee** (no separate Policy DocType). Break rules are per **Shift Type** (`mdesk_breaks`), falling back to all enabled break types. Admins bulk-edit employee settings from the Employee list. |
 | D13 | 2026-12-01 | Technical: the server is the source of truth for time and IP. Activity is placed by segment midpoint and screenshots by `taken_at`; anything outside work time is dropped in check-in mode. |
+| D14 | 2026-12-03 | **Shift fallback order:** Shift Assignment → Employee *Default Shift* → mDesk Settings *Default shift*. The mDesk default affects mDesk check-in rules only (Frappe HR auto attendance still needs the Employee's shift). |
+| D15 | 2026-12-03 | **Multi-use breaks** are opt-in per Break Type (*Allow multiple breaks*). Then *Max minutes* is the daily total; each break may last only what is left, and going over is flagged. |
+| D16 | 2026-12-03 | **App rules are suggested automatically** from team activity (*Uncategorised*, with who used them first) and **managers review them** (App Review page). Managers can create/edit App Rules; department-only choices create a department rule. |
+| D17 | 2026-12-03 | **Wayland:** supported on GNOME (Ubuntu 24.04) via a bundled GNOME Shell extension (active window) and the desktop portal (screenshots). Missing active window / idle are **warnings**, not blockers; only missing screenshots block check-in. |
+| D18 | 2026-12-03 | **The agent runs as a single instance**; launching it again shows the existing window. |

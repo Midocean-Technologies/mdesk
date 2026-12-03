@@ -59,25 +59,29 @@ def _shift_payload(employee: str, at):
 	}
 
 
-def _breaks_payload(employee: str, state: dict, s) -> list[dict]:
+def _breaks_payload(employee: str, state: dict, s, at) -> list[dict]:
 	wd_name = state.get("work_day")
+	breaks = []
 	if wd_name:
 		wd = frappe.get_doc("mDesk Work Day", wd_name)
 		if wd.shift_type:
 			s = shift.shift_by_name(wd.shift_type, wd.shift_start, wd.shift_end)
-		taken = [b.break_type for b in wd.breaks]
-	else:
-		taken = []
-	return [
-		{
-			"break_type": r.break_type,
-			"max_minutes": r.max_minutes,
-			"remaining_today": max(0, r.times_per_day - taken.count(r.break_type)),
-			"window_start": r.window_start,
-			"window_end": r.window_end,
-		}
-		for r in shift.break_rules(s)
-	]
+		breaks = wd.breaks
+	out = []
+	for r in shift.break_rules(s):
+		usage = shift.break_usage(r, breaks, at)
+		out.append(
+			{
+				"break_type": r.break_type,
+				"max_minutes": r.max_minutes,
+				"allow_multiple": bool(r.allow_multiple),
+				"remaining_today": usage.remaining_today,
+				"remaining_minutes": usage.remaining_minutes,
+				"window_start": r.window_start,
+				"window_end": r.window_end,
+			}
+		)
+	return out
 
 
 def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
@@ -86,7 +90,9 @@ def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
 	settings = get_settings()
 	st = workday.state(device.employee, at)
 	s, shift_payload = _shift_payload(device.employee, at)
-	issues = [i for i in (device.get("monitoring_issue_codes") or "").split(",") if i]
+	codes = [i for i in (device.get("monitoring_issue_codes") or "").split(",") if i]
+	issues = [c for c in codes if c in devices.BLOCKING_ISSUES]
+	warnings = [c for c in codes if c not in devices.BLOCKING_ISSUES]
 	approved = device.status == "Approved"
 	track_now = (
 		approved and bool(device.policy_accepted_on) and workday.is_tracking_time(device.employee, eff, at)
@@ -98,10 +104,10 @@ def _full_state(device: frappe._dict, extra: dict | None = None) -> dict:
 			"accepted": bool(device.policy_accepted_on),
 			"text": settings.policy_text or "",
 		},
-		"monitoring": {"ok": bool(device.monitoring_ok), "issues": issues},
+		"monitoring": {"ok": not issues, "issues": issues, "warnings": warnings},
 		"state": st,
 		"shift": shift_payload,
-		"breaks": _breaks_payload(device.employee, st, s),
+		"breaks": _breaks_payload(device.employee, st, s, at),
 		"config": {
 			"track_now": track_now,
 			"tracking_mode": eff.tracking_mode,

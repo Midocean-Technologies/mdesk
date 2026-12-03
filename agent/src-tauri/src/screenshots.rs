@@ -170,6 +170,12 @@ fn fake_capture() -> Result<Vec<(u32, Vec<u8>)>, String> {
     Ok(vec![(0, encode_jpeg(&img, MAX_SIDE, JPEG_QUALITY))])
 }
 
+enum Shot {
+    NoPermission,
+    Locked,
+    Taken(Result<Vec<(u32, Vec<u8>)>, String>),
+}
+
 pub async fn screenshot_loop(shared: Arc<Shared>) {
     let mut sched = ShotScheduler::default();
     let mut rng = rand::rngs::StdRng::from_entropy();
@@ -184,18 +190,46 @@ pub async fn screenshot_loop(shared: Arc<Shared>) {
         if !sched.due(now, cfg.screenshot_interval_seconds, &mut rng) {
             continue;
         }
+        // Permission, lock state and the capture itself may block (D-Bus / portal on Linux).
         let fake = shared.fake_screen;
-        if !fake && !shared.platform.can_capture_screen() {
-            // Ask macOS once per launch; the server shows the missing permission to the admin.
-            if !shared.no_prompt {
-                shared.platform.request_screen_recording();
+        let s = shared.clone();
+        let outcome = tokio::task::spawn_blocking(move || {
+            if fake {
+                return Shot::Taken(fake_capture());
             }
-            eprintln!("[mdesk] screenshot skipped: screen recording permission missing");
-            continue;
-        }
-        if !fake && shared.platform.session_locked() == Some(true) {
-            continue; // only the lock screen would be captured
-        }
+            if !s.platform.can_capture_screen() {
+                return Shot::NoPermission;
+            }
+            if s.platform.session_locked() == Some(true) {
+                return Shot::Locked; // only the lock screen would be captured
+            }
+            Shot::Taken(match s.platform.capture_screens() {
+                // Wayland portal: one image of the whole desktop.
+                Some(Ok(images)) => Ok(images
+                    .iter()
+                    .enumerate()
+                    .map(|(i, img)| (i as u32, encode_jpeg(img, MAX_SIDE, JPEG_QUALITY)))
+                    .collect()),
+                Some(Err(e)) => Err(e),
+                None => objc_pool(capture_all),
+            })
+        })
+        .await;
+        let shots = match outcome {
+            Ok(Shot::NoPermission) => {
+                // macOS: ask once per launch. Wayland: the employee re-asks from the window
+                // (Allow screenshots), never automatically. The server shows the missing
+                // permission either way.
+                if !shared.no_prompt && shared.platform.os_name() == "macos" {
+                    shared.platform.request_screen_recording();
+                }
+                eprintln!("[mdesk] screenshot skipped: screen recording permission missing");
+                continue;
+            }
+            Ok(Shot::Locked) => continue,
+            Ok(Shot::Taken(r)) => Ok(r),
+            Err(e) => Err(e),
+        };
         let activity_pct = shared.take_activity_pct();
         let (app, title, domain) = shared.current_window();
         let title = if cfg.capture_titles {
@@ -203,14 +237,6 @@ pub async fn screenshot_loop(shared: Arc<Shared>) {
         } else {
             String::new()
         };
-        let shots = tokio::task::spawn_blocking(move || {
-            if fake {
-                fake_capture()
-            } else {
-                objc_pool(capture_all)
-            }
-        })
-        .await;
         let dir = shots_dir(&shared.data_dir);
         match shots {
             Ok(Ok(list)) => {

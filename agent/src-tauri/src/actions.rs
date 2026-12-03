@@ -87,6 +87,8 @@ pub async fn enroll(shared: &Arc<Shared>, url_input: &str, code: &str) -> Result
     shared
         .set_config(cfg)
         .map_err(|e| ApiError::Network(format!("could not save the enrolment: {e}")))?;
+    // A new enrolment starts clean: nothing from a previous device's replies is kept.
+    shared.reset_reply();
     shared.apply_reply(
         &json!({ "device_status": reply.get("device_status").cloned().unwrap_or(Value::Null) }),
     );
@@ -99,8 +101,11 @@ pub async fn enroll(shared: &Arc<Shared>, url_input: &str, code: &str) -> Result
 pub async fn heartbeat(shared: &Arc<Shared>) -> Result<Value, ApiError> {
     let api = shared.api().ok_or_else(not_enrolled)?;
     let s = shared.clone();
-    let (perms, idle, session_type, os_version) = tokio::task::spawn_blocking(move || {
+    // capabilities() may talk to D-Bus (Linux), so this runs off the async runtime.
+    let (caps, perms, idle, session_type, os_version) = tokio::task::spawn_blocking(move || {
+        let caps = s.platform.capabilities();
         (
+            caps,
             s.platform.permissions(),
             s.platform.idle_seconds(),
             s.platform.session_type(),
@@ -109,6 +114,7 @@ pub async fn heartbeat(shared: &Arc<Shared>) -> Result<Value, ApiError> {
     })
     .await
     .map_err(|e| ApiError::Network(e.to_string()))?;
+    shared.set_capabilities(caps, session_type.clone());
     let tracking = shared.track_config().track_now;
     let (app, title, domain) = if tracking {
         shared.current_window()
@@ -121,6 +127,7 @@ pub async fn heartbeat(shared: &Arc<Shared>) -> Result<Value, ApiError> {
         "os_version": os_version,
         "session_type": session_type,
         "permissions": perms,
+        "capabilities": caps,
         "idle_seconds": idle,
         "current": {"app": app, "title": title, "domain": domain},
         "tracking": tracking,
@@ -137,6 +144,20 @@ pub async fn heartbeat(shared: &Arc<Shared>) -> Result<Value, ApiError> {
             Err(e)
         }
     }
+}
+
+/// The server no longer knows this computer (new enrolment code, device deleted or blocked):
+/// forget the device and show the enrol screen again, keeping the server address. No restart.
+pub fn reset_enrolment(shared: &Arc<Shared>) -> std::io::Result<()> {
+    let old = shared.config();
+    shared.set_config(AgentConfig {
+        server_url: old.server_url,
+        ..Default::default()
+    })?;
+    shared.reset_reply();
+    shared.clear_notice();
+    shared.changed();
+    Ok(())
 }
 
 pub async fn accept_policy(shared: &Arc<Shared>) -> Result<Value, ApiError> {
@@ -219,6 +240,7 @@ pub async fn send_event(shared: &Arc<Shared>, kind: &str, details: Value) {
 pub async fn heartbeat_loop(shared: Arc<Shared>) {
     let mut started_sent = false;
     let mut prev: Option<Permissions> = None;
+    let mut last_status: Option<String> = None;
     loop {
         if shared.is_enrolled() {
             let perms = shared.platform.permissions();
@@ -232,8 +254,9 @@ pub async fn heartbeat_loop(shared: Arc<Shared>) {
                 started_sent = true;
             }
             if let Some(p) = prev {
-                if p != perms {
-                    let kind = if perms.screen_recording && perms.accessibility >= p.accessibility {
+                // accessibility is informational only (contract 0.2): screen recording decides.
+                if p.screen_recording != perms.screen_recording {
+                    let kind = if perms.screen_recording {
                         "permission_restored"
                     } else {
                         "permission_missing"
@@ -245,8 +268,23 @@ pub async fn heartbeat_loop(shared: Arc<Shared>) {
             if let Err(e) = heartbeat(&shared).await {
                 eprintln!("[mdesk] heartbeat failed: {} {}", e.code(), e.message());
             }
+            let status = shared.device_status();
+            if status != last_status {
+                eprintln!(
+                    "[mdesk] device status: {}",
+                    status.as_deref().unwrap_or("unknown")
+                );
+                last_status = status;
+            }
+        } else {
+            started_sent = false;
+            last_status = None;
         }
-        let secs = shared.track_config().heartbeat_seconds.clamp(5, 600);
+        // Every 10 s until the server says Approved (or Blocked): approval needs no restart.
+        let secs = crate::labels::heartbeat_interval(
+            shared.device_status().as_deref(),
+            shared.track_config().heartbeat_seconds,
+        );
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(secs)) => {}
             _ = shared.wake_heartbeat.notified() => {}

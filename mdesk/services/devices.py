@@ -144,21 +144,38 @@ def authenticate(method: str) -> frappe._dict:
 	return device
 
 
+BLOCKING_ISSUES = ("screen_recording_missing", "wayland_session")
+
+
 def _issues(payload: dict) -> list[str]:
-	issues = []
+	"""Codes for what the agent can't do. BLOCKING_ISSUES stop check-in (setting); others warn.
+
+	Agents from 0.2 report `capabilities`; older ones are judged by permissions and session type.
+	"""
+	codes = []
 	permissions = payload.get("permissions") or {}
+	capabilities = payload.get("capabilities")
 	# Only permissions the agent can't work without count. Accessibility is reported by the macOS
 	# agent but not needed (window titles come from screen recording), so it never blocks check-in.
-	if permissions.get("screen_recording") is False:
-		issues.append("screen_recording_missing")
-	if (payload.get("session_type") or "").lower() == "wayland":
-		issues.append("wayland_session")
-	return issues
+	if permissions.get("screen_recording") is False or (
+		isinstance(capabilities, dict) and capabilities.get("screenshots") is False
+	):
+		codes.append("screen_recording_missing")
+	if isinstance(capabilities, dict):
+		if capabilities.get("active_window") is False:
+			codes.append("active_window_unavailable")
+		if capabilities.get("idle") is False:
+			codes.append("idle_unavailable")
+	elif (payload.get("session_type") or "").lower() == "wayland":
+		codes.append("wayland_session")
+	return codes
 
 
 ISSUE_TEXT = {
 	"screen_recording_missing": "Screen recording permission is off",
-	"wayland_session": "Ubuntu is running on Wayland (log in with 'Ubuntu on Xorg')",
+	"wayland_session": "Ubuntu is running on Wayland (update the agent, or log in with 'Ubuntu on Xorg')",
+	"active_window_unavailable": "Can't see the app in use (GNOME on Wayland: enable the mDesk extension)",
+	"idle_unavailable": "Can't read idle time",
 }
 
 
@@ -166,7 +183,7 @@ def heartbeat(device: frappe._dict, payload: dict, ip: str, at=None) -> frappe._
 	"""Store the agent's health and current activity; log changes as events."""
 	at = at or now()
 	issues = _issues(payload)
-	ok = not issues
+	ok = not any(code in BLOCKING_ISSUES for code in issues)
 	current = payload.get("current") or {}
 	queue = payload.get("queue") or {}
 	values = {

@@ -5,6 +5,7 @@ pub mod actions;
 pub mod api;
 pub mod config;
 mod dev;
+pub mod labels;
 pub mod os;
 pub mod screenshots;
 pub mod state;
@@ -75,10 +76,28 @@ async fn refresh(shared: Shr<'_>) -> Result<Value, String> {
         .map_err(|e| e.message())
 }
 
+/// *Open Settings* / *Allow screenshots*: on Linux (Wayland) this takes one screenshot through
+/// the portal so the desktop asks now, which can wait on the employee: run it off the UI thread.
 #[tauri::command]
-fn open_permission_settings(shared: Shr<'_>) {
-    shared.platform.request_screen_recording();
-    shared.platform.open_permission_settings();
+async fn open_permission_settings(shared: Shr<'_>) -> Result<Value, String> {
+    let s = shared.inner().clone();
+    let p = s.clone();
+    tokio::task::spawn_blocking(move || {
+        p.platform.request_screen_recording();
+        p.platform.open_permission_settings();
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    s.wake_heartbeat.notify_one();
+    Ok(s.status_json())
+}
+
+#[tauri::command]
+fn reset_enrolment(shared: Shr<'_>) -> Result<Value, String> {
+    let s = shared.inner().clone();
+    actions::reset_enrolment(&s)
+        .map(|_| s.status_json())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -166,16 +185,12 @@ fn build_tray_menu(app: &AppHandle, status: &Value, dev: bool) -> tauri::Result<
                     let Some(name) = b["break_type"].as_str() else {
                         continue;
                     };
-                    let left = b["remaining_today"].as_i64().unwrap_or(1);
-                    let label = match b["max_minutes"].as_i64() {
-                        Some(m) if m > 0 => format!("{name} ({m} min)"),
-                        _ => name.to_string(),
-                    };
+                    let (label, enabled) = labels::break_label(&b);
                     breaks.push(MenuItem::with_id(
                         app,
                         format!("break:{name}"),
                         label,
-                        left > 0,
+                        enabled,
                         None::<&str>,
                     )?);
                 }
@@ -285,7 +300,22 @@ fn data_dir(app: &AppHandle) -> PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Dev runs with their own data folder also get their own single-instance key.
+    let dev_dir = if dev_mode() {
+        std::env::var("MDESK_DATA_DIR").ok()
+    } else {
+        None
+    };
+    let key = labels::instance_identifier(&context.config().identifier, dev_dir.as_deref());
+    context.config_mut().identifier = key;
+
     let app = tauri::Builder::default()
+        // Must be the first plugin: a second launch hands over to the running agent and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            eprintln!("[mdesk] another launch: showing the running agent instead");
+            show_window(app);
+        }))
         .invoke_handler(tauri::generate_handler![
             get_status,
             enroll,
@@ -293,6 +323,7 @@ pub fn run() {
             attendance,
             refresh,
             open_permission_settings,
+            reset_enrolment,
             hide_window
         ])
         .setup(|app| {
@@ -369,15 +400,17 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the mDesk agent");
 
-    app.run(|_app, event| {
-        // Only an explicit exit (dev Quit) may stop the agent.
-        if let RunEvent::ExitRequested { api, code, .. } = event {
-            if code.is_none() {
-                api.prevent_exit();
-            }
-        }
+    app.run(|_app, event| match event {
+        // Only an explicit exit (dev Quit, code Some) may stop the agent.
+        RunEvent::ExitRequested {
+            api, code: None, ..
+        } => api.prevent_exit(),
+        // macOS: clicking the app in Finder / Launchpad / the Dock while it runs.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show_window(_app),
+        _ => {}
     });
 }

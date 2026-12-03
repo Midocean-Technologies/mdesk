@@ -142,7 +142,7 @@ def notes(tag: str):
 | `mDesk_{version}_universal.dmg` | macOS 11+ (Apple Silicon and Intel) |
 | `mDesk_{version}_x64-setup.exe` | Windows 10/11 — run as administrator (installs for all users) |
 | `mDesk_{version}_x64_en-US.msi` | Windows 10/11 — for Intune / Group Policy |
-| `mDesk_{version}_amd64.deb` | Ubuntu 24.04 (Xorg session) |
+| `mDesk_{version}_amd64.deb` | Ubuntu 24.04 — Xorg, or Wayland (GNOME) with the bundled *mDesk helper* extension |
 | `mdesk-app-{version}.tar.gz` | The Frappe app source without the agent (install with `bench get-app` from GitHub instead when you can) |
 | `SHA256SUMS.txt` | Checksums for every file |
 

@@ -162,8 +162,8 @@ class MDeskDayView {
 				<td class="text-right mdesk-mono">${mdesk.fmt.dur(a.active)}</td></tr>`
 			)
 			.join("");
-		const manage = this.me.is_admin
-			? `<div class="small" style="margin-top:8px"><a href="/desk/mdesk-app-rule?category=Uncategorised">${__("Classify uncategorised apps")} →</a></div>`
+		const manage = this.me.is_admin || this.me.is_manager
+			? `<div class="small" style="margin-top:8px"><a href="/desk/mdesk-app-review">${__("Review apps without a category")} →</a></div>`
 			: "";
 		$el.html(`<table class="mdesk-table"><thead><tr><th>${__("App / website")}</th><th>${__("Category")}</th><th></th><th class="text-right">${__("Active")}</th></tr></thead><tbody>${rows}</tbody></table>${manage}`);
 	}

@@ -91,3 +91,38 @@ def purge_old_data():
 	screenshots.purge_expired()
 	days = cint(get_settings().activity_retention_days) or 90
 	frappe.db.delete("mDesk Activity Log", {"date": ("<", add_days(today(), -days))})
+
+
+def notify_new_suggestions(at=None):
+	"""Daily: tell managers and admins how many new apps/websites are waiting to be classified."""
+	at = at or now()
+	new = frappe.db.count(
+		"mDesk App Rule",
+		{"auto_created": 1, "category": "Uncategorised", "first_seen": (">=", at - timedelta(days=1))},
+	)
+	if not new:
+		return 0
+	waiting = frappe.db.count("mDesk App Rule", {"category": "Uncategorised", "enabled": 1})
+	users = set(
+		frappe.get_all(
+			"Has Role",
+			filters={"role": ("in", ["mDesk Admin", "mDesk Manager"]), "parenttype": "User"},
+			pluck="parent",
+		)
+	)
+	users = [
+		u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")
+	]
+	for user in users:
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"for_user": user,
+				"type": "Alert",
+				"subject": frappe._("mDesk: {0} new apps or websites to review ({1} waiting)").format(
+					new, waiting
+				),
+				"link": "/desk/mdesk-app-review",
+			}
+		).insert(ignore_permissions=True)
+	return len(users)

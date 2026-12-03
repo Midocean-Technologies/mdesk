@@ -7,7 +7,8 @@ without Frappe:
     python3 dev/mock_server.py --port 8765 --skew 900
 
 Enrol code: TEST-CODE (single use; restart the mock to reuse it). Every authenticated request
-is HMAC-checked. GET /_mock/summary returns what was received, for scripted checks.
+is HMAC-checked. GET /_mock/summary returns what was received, for scripted checks;
+POST /_mock/approve approves every device waiting for approval (start with --pending).
 """
 
 import argparse
@@ -34,12 +35,46 @@ STATE = {
     "screenshots": [],
     "events": [],
     "rejected": [],
+    "heartbeats": [],  # (local time, device status) — shows the 10 s cadence while pending
 }
 
+# Tea is multi-use (contract 0.2): any number of breaks, max_minutes is the daily total.
 BREAKS = [
-    {"break_type": "Lunch", "max_minutes": 45, "per_day": 1, "window_start": None, "window_end": None},
-    {"break_type": "Tea", "max_minutes": 15, "per_day": 2, "window_start": None, "window_end": None},
+    {"break_type": "Lunch", "max_minutes": 45, "per_day": 1, "allow_multiple": False,
+     "window_start": None, "window_end": None},
+    {"break_type": "Tea", "max_minutes": 30, "per_day": 0, "allow_multiple": True,
+     "window_start": None, "window_end": None},
 ]
+
+
+def minutes_used(work, break_type, at):
+    total = sum(b["end"] - b["start"] for b in work["breaks"] if b["type"] == break_type)
+    cur = work["current"]
+    if cur and cur["type"] == break_type:
+        total += at - cur["start"]
+    return total / 60
+
+
+def break_entry(work, b, at):
+    """One entry of `breaks` with remaining_today / remaining_minutes as in AGENT_API.md."""
+    used_count = sum(1 for x in work["breaks"] if x["type"] == b["break_type"])
+    if work["current"] and work["current"]["type"] == b["break_type"]:
+        used_count += 1
+    if b["allow_multiple"]:
+        left_min = max(0, int(b["max_minutes"] - minutes_used(work, b["break_type"], at)))
+        remaining_today = 1 if left_min > 0 else 0
+    else:
+        remaining_today = max(0, b["per_day"] - used_count)
+        left_min = b["max_minutes"] if remaining_today else 0
+    return {
+        "break_type": b["break_type"],
+        "max_minutes": b["max_minutes"],
+        "remaining_today": remaining_today,
+        "allow_multiple": b["allow_multiple"],
+        "remaining_minutes": left_min,
+        "window_start": b["window_start"],
+        "window_end": b["window_end"],
+    }
 
 POLICY = (
     "<p>Your company uses <b>mDesk</b> on this computer while you are checked in.</p>"
@@ -91,15 +126,22 @@ def full_reply(dev, extra=None):
     at = now()
     work = work_of(dev)
     perms = dev.get("permissions") or {}
-    issues = []
-    if perms and not perms.get("screen_recording", True):
-        issues.append("screen_recording_missing")
-    if dev.get("session_type") == "wayland":
-        issues.append("wayland_session")
+    caps = dev.get("capabilities")
+    issues, warnings = [], []
+    if caps is None:
+        # Agents before 0.2 (no capabilities): old rules.
+        if perms and not perms.get("screen_recording", True):
+            issues.append("screen_recording_missing")
+        if dev.get("session_type") == "wayland":
+            issues.append("wayland_session")
+    else:
+        if not caps.get("screenshots", True) or not perms.get("screen_recording", True):
+            issues.append("screen_recording_missing")
+        if not caps.get("active_window", True):
+            warnings.append("active_window_unavailable")
+        if not caps.get("idle", True):
+            warnings.append("idle_unavailable")
     approved = dev["status"] == "Approved"
-    used = {}
-    for b in work["breaks"] + ([work["current"]] if work["current"] else []):
-        used[b["type"]] = used.get(b["type"], 0) + 1
     cur = work["current"]
     reply = {
         "ok": True,
@@ -107,7 +149,7 @@ def full_reply(dev, extra=None):
         "device_status": dev["status"],
         "employee": {"id": dev["employee"], "name": dev["employee_name"]},
         "policy": {"accepted": dev["policy_accepted"], "text": POLICY},
-        "monitoring": {"ok": not issues, "issues": issues},
+        "monitoring": {"ok": not issues, "issues": issues, "warnings": warnings},
         "state": {
             "status": work["status"],
             "work_day": f"{dev['employee']}-{time.strftime('%Y-%m-%d', time.localtime(at))}",
@@ -128,16 +170,7 @@ def full_reply(dev, extra=None):
             "check_in_opens": today_at(8, 30),
             "check_in_closes": today_at(23, 59),
         },
-        "breaks": [
-            {
-                "break_type": b["break_type"],
-                "max_minutes": b["max_minutes"],
-                "remaining_today": max(0, b["per_day"] - used.get(b["break_type"], 0)),
-                "window_start": b["window_start"],
-                "window_end": b["window_end"],
-            }
-            for b in BREAKS
-        ],
+        "breaks": [break_entry(work, b, at) for b in BREAKS],
         "config": {
             "track_now": approved and work["status"] == "Working",
             "tracking_mode": "Check-in to Check-out",
@@ -198,10 +231,12 @@ def m_enroll(_dev, body):
 def m_heartbeat(dev, body):
     dev["permissions"] = body.get("permissions")
     dev["session_type"] = body.get("session_type")
+    dev["capabilities"] = body.get("capabilities")
+    STATE["heartbeats"].append((round(time.time(), 1), dev["status"]))
     cur = body.get("current") or {}
-    log(f"heartbeat {dev['id']}: tracking={body.get('tracking')} idle={body.get('idle_seconds')}s "
-        f"perms={body.get('permissions')} session={body.get('session_type')} queue={body.get('queue')} "
-        f"current={cur.get('app')!r}/{cur.get('domain')!r}")
+    log(f"heartbeat {dev['id']} [{dev['status']}]: tracking={body.get('tracking')} idle={body.get('idle_seconds')}s "
+        f"perms={body.get('permissions')} caps={body.get('capabilities')} session={body.get('session_type')} "
+        f"queue={body.get('queue')} current={cur.get('app')!r}/{cur.get('domain')!r}")
     return 200, full_reply(dev)
 
 
@@ -245,10 +280,12 @@ def m_start_break(dev, body):
     bt = next((b for b in BREAKS if b["break_type"] == body.get("break_type")), None)
     if not bt:
         return error("break_not_allowed", "This break type is not allowed in your shift.")
-    used = sum(1 for b in work["breaks"] if b["type"] == bt["break_type"])
-    if used >= bt["per_day"]:
-        return error("break_limit", f"You have used all {bt['break_type']} breaks for today.")
-    work["current"] = {"type": bt["break_type"], "start": now(), "max_minutes": bt["max_minutes"]}
+    entry = break_entry(work, bt, now())
+    if entry["remaining_today"] <= 0:
+        what = "minutes" if bt["allow_multiple"] else "breaks"
+        return error("break_limit", f"You have no {bt['break_type']} {what} left today.")
+    # Multi-use: the limit for this break is what was left when it started.
+    work["current"] = {"type": bt["break_type"], "start": now(), "max_minutes": entry["remaining_minutes"]}
     work["status"] = "On Break"
     log(f"start_break {dev['id']}: {bt['break_type']}")
     return 200, full_reply(dev, {"message": f"{bt['break_type']} break started."})
@@ -440,6 +477,7 @@ class Handler(BaseHTTPRequestHandler):
                     "screenshots": len(STATE["screenshots"]),
                     "events": [e["type"] for e in STATE["events"]],
                     "problems": STATE["rejected"],
+                    "heartbeats": STATE["heartbeats"],
                 }
             data = json.dumps(summary, indent=2, default=str).encode()
             self.send_response(200)
@@ -451,6 +489,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.startswith("/_mock/approve"):
+            with LOCK:
+                approved = [k for k, d in STATE["devices"].items() if d["status"] == "Pending Approval"]
+                for k in approved:
+                    STATE["devices"][k]["status"] = "Approved"
+            log(f"approved by admin (mock): {approved}")
+            data = json.dumps({"approved": approved}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if not self.path.startswith(PREFIX):
             self.send_response(404)
             self.end_headers()

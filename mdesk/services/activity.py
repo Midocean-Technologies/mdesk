@@ -119,6 +119,7 @@ class RuleMatcher:
 				"applies_to": "Everyone",
 				"auto_created": 1,
 				"first_seen": now(),
+				"first_seen_by": self.employee,
 			}
 		)
 		doc.flags.skip_reclassify = True

@@ -7,9 +7,15 @@ from frappe.utils import cint, get_time
 
 
 def _hrms_shift(employee: str, at, direction: str | None = None):
-	from hrms.hr.doctype.shift_assignment.shift_assignment import get_employee_shift
+	"""Shift Assignment → the Employee's Default Shift → mDesk Settings' Default shift."""
+	from hrms.hr.doctype.shift_assignment.shift_assignment import get_employee_shift, get_shift_details
 
-	return get_employee_shift(employee, at, consider_default_shift=True, next_shift_direction=direction)
+	details = get_employee_shift(employee, at, consider_default_shift=True, next_shift_direction=direction)
+	if not details:
+		fallback = frappe.get_cached_doc("mDesk Settings").get("default_shift")
+		if fallback and frappe.db.exists("Shift Type", fallback):
+			details = get_shift_details(fallback, at)
+	return details
 
 
 def _describe(details) -> frappe._dict | None:
@@ -94,7 +100,15 @@ def break_rules(shift: frappe._dict | None) -> list[frappe._dict]:
 		for t in frappe.get_all(
 			"mDesk Break Type",
 			filters={"enabled": 1},
-			fields=["name", "max_minutes", "times_per_day", "window_start", "window_end", "paid"],
+			fields=[
+				"name",
+				"max_minutes",
+				"times_per_day",
+				"allow_multiple",
+				"window_start",
+				"window_end",
+				"paid",
+			],
 		)
 	}
 	rows = (shift or {}).get("breaks") or []
@@ -109,6 +123,7 @@ def break_rules(shift: frappe._dict | None) -> list[frappe._dict]:
 					break_type=t.name,
 					max_minutes=cint(row.get("max_minutes")) or cint(t.max_minutes),
 					times_per_day=max(1, cint(t.times_per_day)),
+					allow_multiple=cint(t.allow_multiple),
 					window_start=_hhmm(row.get("window_start") or t.window_start),
 					window_end=_hhmm(row.get("window_end") or t.window_end),
 					paid=cint(t.paid),
@@ -121,6 +136,7 @@ def break_rules(shift: frappe._dict | None) -> list[frappe._dict]:
 					break_type=t.name,
 					max_minutes=cint(t.max_minutes),
 					times_per_day=max(1, cint(t.times_per_day)),
+					allow_multiple=cint(t.allow_multiple),
 					window_start=_hhmm(t.window_start),
 					window_end=_hhmm(t.window_end),
 					paid=cint(t.paid),
@@ -136,3 +152,31 @@ def in_window(rule, at) -> bool:
 	if rule.window_end and t > rule.window_end:
 		return False
 	return True
+
+
+def break_usage(rule, breaks, at) -> frappe._dict:
+	"""What is left of `rule` today given the work day's `breaks` rows (open break counted to `at`).
+
+	Normal break types: `times_per_day` breaks of up to `max_minutes` each.
+	Multi-use break types (`allow_multiple`): any number of breaks, `max_minutes` in total.
+	"""
+	from frappe.utils import get_datetime
+
+	rows = [b for b in breaks if b.break_type == rule.break_type]
+	if rule.allow_multiple:
+		used = 0.0
+		for b in rows:
+			end = get_datetime(b.end) if b.end else at
+			used += max(0.0, (end - get_datetime(b.start)).total_seconds())
+		left = max(0, int(rule.max_minutes * 60 - used))
+		return frappe._dict(
+			remaining_today=1 if left >= 60 else 0,
+			remaining_minutes=left // 60,
+			allowed_minutes=-(-left // 60),
+		)
+	remaining = max(0, rule.times_per_day - len(rows))
+	return frappe._dict(
+		remaining_today=remaining,
+		remaining_minutes=rule.max_minutes if remaining else 0,
+		allowed_minutes=rule.max_minutes,
+	)

@@ -52,7 +52,7 @@ window or use the menu.
 | To | Do |
 |---|---|
 | Start work | **Check In** (window or tray menu). It works only on an allowed network and inside your shift's check-in window. |
-| Take a break | **Start Break** → pick the break (e.g. Lunch, Tea). The timer shows time used of the limit. |
+| Take a break | **Start Break** → pick the break (e.g. Lunch, Tea). The timer shows time used of the limit. Breaks marked *multiple* can be taken several times a day; the app shows the minutes left today. |
 | Come back | **End Break** |
 | Finish | **Check Out**. Checking out during a break ends the break. |
 
@@ -108,6 +108,15 @@ Pick an employee and a date (or use *Previous day* / *Next day*):
 - **breaks** (with the limit) and **alerts** for that day;
 - **screenshots** in time order — click to enlarge and step through.
 
+### App Review — *mDesk → App Review*
+
+Apps and websites your team used that have no category yet, most used first, with the time used,
+how many people used them and who used them first. Click **Productive**, **Unproductive** or
+**Neutral** on a row (or tick several and use the bar at the top). To decide for one department
+only, fill *Only for department* first — the suggestion stays open for everyone else. *Recently
+reviewed* shows the last decisions and who made them. You get a notification when new suggestions
+arrive.
+
 ### Alerts
 
 You get a notification (bell icon) when someone on your team: has their agent **offline** while
@@ -160,8 +169,8 @@ screenshots. First-time setup is in [INSTALLATION.md → First-time setup](INSTA
   Department, or an Employee).
 - The most specific rule wins (employee → department → everyone); a website rule wins over the
   browser app.
-- New apps and websites appear as **Uncategorised** (*Found automatically*). Classify them: filter
-  *Category = Uncategorised*, select, *Edit → Category*.
+- New apps and websites appear as **Uncategorised** suggestions (*Found automatically*, with who
+  used them first). Classify them in **App Review** (managers can too).
 - Changing a rule recalculates the last 30 days.
 
 ### Settings

@@ -11,13 +11,81 @@ let status = null;
 let pickerOpen = false;
 let busy = false;
 
-const ISSUE_TEXT = {
-  screen_recording_missing:
-    "Screen recording is off for mDesk. Turn it on in System Settings → Privacy & Security → Screen Recording.",
-  accessibility_missing: "Accessibility access is off for mDesk (System Settings → Privacy & Security).",
-  wayland_session: "Your Ubuntu session uses Wayland. Log out and choose “Ubuntu on Xorg” on the login screen.",
-  agent_outdated: "This mDesk agent is out of date. Ask your admin for the new version.",
-};
+// ---------- monitoring issues (block check-in) and warnings (don't) ----------------------------
+// The server sends codes; the agent owns the wording and the fix-it hint (contract 0.2).
+
+const isLinux = () => status?.os === "linux";
+const isMac = () => status?.os === "macos";
+const isWayland = () => status?.session_type === "wayland";
+/** Older servers sent text instead of codes: show text as is, make codes readable. */
+const humanize = (code) => (/\s/.test(code) ? code : code.replaceAll("_", " "));
+
+function issueInfo(code) {
+  switch (code) {
+    case "screen_recording_missing":
+      if (isLinux())
+        return {
+          text: "Ubuntu is blocking screenshots for mDesk.",
+          hint: "Click Allow screenshots and choose Allow when Ubuntu asks.",
+          button: "Allow screenshots",
+        };
+      if (isMac())
+        return {
+          text: "Screen recording is off for mDesk.",
+          hint: "Turn it on in System Settings → Privacy & Security → Screen Recording.",
+          button: "Open Settings",
+        };
+      return { text: "mDesk can't take screenshots on this computer.", hint: "Ask your admin." };
+    case "wayland_session":
+      return {
+        text: "Your Ubuntu session uses Wayland.",
+        hint: "Log out and choose “Ubuntu on Xorg” on the login screen, or ask your admin for the new mDesk.",
+      };
+    case "accessibility_missing":
+      return { text: "Accessibility access is off for mDesk.", hint: "System Settings → Privacy & Security → Accessibility." };
+    case "agent_outdated":
+      return { text: "This mDesk agent is out of date.", hint: "Ask your admin for the new version." };
+    default:
+      return { text: humanize(code) };
+  }
+}
+
+function warningInfo(code) {
+  switch (code) {
+    case "active_window_unavailable":
+      return {
+        text: "mDesk can't see which app you're using. Your time is still counted.",
+        hint:
+          isLinux() && isWayland()
+            ? "Turn on “mDesk helper” in the Extensions app, then log out and back in."
+            : isMac()
+              ? "Allow Screen Recording for mDesk in System Settings → Privacy & Security."
+              : "Ask your admin.",
+      };
+    case "idle_unavailable":
+      return {
+        text: "mDesk can't read idle time here, so all tracked time counts as active.",
+        hint: isLinux() ? "Log in with “Ubuntu” (GNOME) or “Ubuntu on Xorg”, or ask your admin." : "Ask your admin.",
+      };
+    default:
+      return { text: humanize(code) };
+  }
+}
+
+/** Break picker / button state for one entry of the server's `breaks` list. */
+function breakInfo(b) {
+  const left = b.remaining_today ?? 1;
+  const max = b.max_minutes || 0;
+  const win = b.window_start && b.window_end ? ` · ${b.window_start}–${b.window_end}` : "";
+  if (b.allow_multiple) {
+    const mins = b.remaining_minutes ?? max;
+    const enabled = left > 0 && (mins > 0 || max === 0);
+    const sub = max === 0 ? "" : mins > 0 ? `${mins} min left today` : "no minutes left today";
+    return { enabled, sub: sub + win };
+  }
+  const enabled = left > 0;
+  return { enabled, sub: `${max ? `${max} min` : ""}${win}${enabled ? "" : " · used today"}` };
+}
 
 // ---------- helpers --------------------------------------------------------------------------
 
@@ -122,6 +190,8 @@ function render() {
 
   if (!status.enrolled) {
     $("badge").hidden = true;
+    const url = $("server-url");
+    if (!url.value && status.server_url) url.value = status.server_url;
     show("enrol");
     return;
   }
@@ -158,24 +228,42 @@ function render() {
       : "";
 
   // banners
+  const banner = (cls, info, onclick) => {
+    const b = el("div", { class: `banner ${cls}` }, el("div", {}, info.text));
+    if (info.hint) b.append(el("div", { class: "hint" }, info.hint));
+    if (info.button && onclick) b.append(el("div", {}, el("button", { class: "btn", onclick }, info.button)));
+    return b;
+  };
   const banners = [];
-  if (pending) {
+  if (status.needs_reenrolment) {
     banners.push(
-      el("div", { class: "banner" },
-        r.device_status === "Blocked"
-          ? "This computer has been blocked by your admin."
-          : "Waiting for your admin to approve this computer. You can check in once it's approved."),
+      banner("error", {
+        text: "This computer is no longer connected to mDesk.",
+        hint: `${status.connection?.message || ""} Get a new code on your mDesk page, then connect again.`.trim(),
+        button: "Connect again",
+      }, async () => {
+        status = await invoke("reset_enrolment");
+        render();
+      }),
+    );
+  } else if (pending) {
+    banners.push(
+      banner("", r.device_status === "Blocked"
+        ? { text: "This computer has been blocked by your admin." }
+        : {
+            text: "Waiting for your admin to approve this computer.",
+            hint: "mDesk checks every 10 seconds — you don't need to restart it.",
+          }),
     );
   }
-  for (const issue of r.monitoring?.issues || []) {
-    const b = el("div", { class: "banner" }, ISSUE_TEXT[issue] || issue.replaceAll("_", " "));
-    if (issue === "screen_recording_missing" || issue === "accessibility_missing") {
-      b.append(el("div", {}, el("button", { class: "btn", onclick: () => invoke("open_permission_settings") }, "Open Settings")));
-    }
-    banners.push(b);
+  for (const code of r.monitoring?.issues || []) {
+    banners.push(banner("", issueInfo(code), () => run("open_permission_settings")));
   }
-  if (status.connection && status.connection.code !== "offline") {
-    banners.push(el("div", { class: "banner error" }, status.connection.message));
+  for (const code of r.monitoring?.warnings || []) {
+    banners.push(banner("soft", warningInfo(code)));
+  }
+  if (status.connection && status.connection.code !== "offline" && !status.needs_reenrolment) {
+    banners.push(banner("error", { text: status.connection.message }));
   }
   $("banners").replaceChildren(...banners);
 
@@ -197,7 +285,7 @@ function render() {
   const s = state.status || "Not Checked In";
   if (s === "Not Checked In") acts.push(btn("Check In", "primary", () => run("attendance", { action: "check_in" })));
   if (s === "Working") {
-    const avail = (r.breaks || []).filter((b) => (b.remaining_today ?? 1) > 0);
+    const avail = (r.breaks || []).filter((b) => breakInfo(b).enabled);
     acts.push(btn("Start Break", "warn", () => { pickerOpen = true; render(); }, avail.length === 0));
     acts.push(btn("Check Out", "primary", () => run("attendance", { action: "check_out" })));
   }
@@ -210,16 +298,15 @@ function render() {
   picker.hidden = !(pickerOpen && s === "Working");
   if (!picker.hidden) {
     const list = (r.breaks || []).map((b) => {
-      const left = b.remaining_today ?? 1;
-      const win = b.window_start && b.window_end ? ` · ${b.window_start}–${b.window_end}` : "";
+      const info = breakInfo(b);
       return el("button", {
         class: "btn",
-        disabled: busy || left <= 0,
+        disabled: busy || !info.enabled,
         onclick: async () => {
           pickerOpen = false;
           await run("attendance", { action: "start_break", breakType: b.break_type });
         },
-      }, b.break_type, el("span", {}, `${b.max_minutes ? b.max_minutes + " min" : ""}${win}${left <= 0 ? " · used" : ""}`));
+      }, b.break_type, el("span", {}, info.sub));
     });
     $("break-list").replaceChildren(...list);
   }
@@ -314,7 +401,10 @@ const DEMO_STATUS = {
   enrolled: true,
   device: "MDEV-00001",
   employee_name: "Asha Rao",
-  agent_version: "0.1.0",
+  agent_version: "0.2.0",
+  os: "macos",
+  session_type: "aqua",
+  needs_reenrolment: false,
   server_offset: 0,
   last_sync: Date.now() / 1000,
   connection: null,
@@ -323,7 +413,7 @@ const DEMO_STATUS = {
     device_status: "Approved",
     employee: { id: "HR-EMP-00001", name: "Asha Rao" },
     policy: { accepted: true, text: "" },
-    monitoring: { ok: false, issues: ["screen_recording_missing"] },
+    monitoring: { ok: false, issues: ["screen_recording_missing"], warnings: [] },
     state: {
       status: "Working",
       check_in: Date.now() / 1000 - 9000,
@@ -333,23 +423,43 @@ const DEMO_STATUS = {
     },
     shift: { name: "General", start: Date.now() / 1000 - 9600, end: Date.now() / 1000 + 21000 },
     breaks: [
-      { break_type: "Lunch", max_minutes: 45, remaining_today: 1, window_start: "13:00", window_end: "14:30" },
-      { break_type: "Tea", max_minutes: 15, remaining_today: 0 },
+      { break_type: "Lunch", max_minutes: 45, remaining_today: 1, allow_multiple: false, remaining_minutes: 45,
+        window_start: "13:00", window_end: "14:30" },
+      { break_type: "Tea", max_minutes: 30, remaining_today: 1, allow_multiple: true, remaining_minutes: 20 },
+      { break_type: "Prayer", max_minutes: 15, remaining_today: 0, allow_multiple: false, remaining_minutes: 0 },
     ],
   },
 };
 
-/** Outside Tauri only: `index.html?demo=enrol|policy|break|pending` picks a demo screen. */
+/** Outside Tauri only: `index.html?demo=enrol|policy|break|pending|picker|wayland|reconnect[&ok=1]`. */
 function demoStatus() {
-  const mode = new URLSearchParams(location.search).get("demo") || "working";
+  const params = new URLSearchParams(location.search);
+  const mode = params.get("demo") || "working";
   const s = structuredClone(DEMO_STATUS);
+  // `&ok=1`: no monitoring issues (clean screenshots for the docs).
+  if (params.get("ok") === "1") s.reply.monitoring = { ok: true, issues: [], warnings: [] };
   if (mode === "enrol") s.enrolled = false;
   if (mode === "policy") s.reply.policy = { accepted: false, text: "<p>Your company uses <b>mDesk</b> while you are checked in.</p><ul><li>Active and idle time, app and website</li><li>Screenshots at random moments, kept 7 days</li></ul><script>alert(1)</script>" };
-  if (mode === "pending") s.reply.device_status = "Pending Approval";
+  if (mode === "pending") {
+    s.reply.device_status = "Pending Approval";
+    s.reply.state = { status: "Not Checked In", check_in: null, worked_seconds: 0, break_seconds: 0, current_break: null };
+    s.notice = null;
+  }
   if (mode === "break") {
     s.reply.state.status = "On Break";
-    s.reply.state.current_break = { break_type: "Lunch", started_at: Date.now() / 1000 - 2950, max_minutes: 45 };
-    s.notice = { kind: "info", text: "Lunch break started." };
+    s.reply.state.current_break = { break_type: "Tea", started_at: Date.now() / 1000 - 1380, max_minutes: 20 };
+    s.notice = { kind: "info", text: "Tea break started." };
+  }
+  if (mode === "picker") pickerOpen = true;
+  if (mode === "wayland") {
+    s.os = "linux";
+    s.session_type = "wayland";
+    s.reply.monitoring = { ok: false, issues: ["screen_recording_missing"], warnings: ["active_window_unavailable"] };
+  }
+  if (mode === "reconnect") {
+    s.needs_reenrolment = true;
+    s.connection = { code: "auth_failed", message: "Unknown device. Enrol this computer again." };
+    s.notice = null;
   }
   return s;
 }

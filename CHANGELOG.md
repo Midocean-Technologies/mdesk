@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0 — Wayland, multi-use breaks, App Review (December 2026)
+
+- **Default shift:** new *Default shift (when none is assigned)* in mDesk Settings, used when an
+  employee has no Shift Assignment and no Default Shift on the Employee record.
+- **Multi-use breaks:** *Allow multiple breaks* on a Break Type — take it as often as needed;
+  *Max minutes* becomes the daily total and is still enforced (a break may only last what is left).
+- **App Review** (*mDesk → App Review*): new apps and websites the team uses appear as suggestions
+  with usage, people and who used them first; managers and admins pick Productive / Unproductive /
+  Neutral for everyone or one department. Managers can now classify apps. Daily notification when
+  new suggestions arrive.
+- **Ubuntu on Wayland (GNOME):** supported by agent 0.2 (idle time, active window through the mDesk
+  GNOME extension, screenshots through the desktop portal). Limits are shown as warnings instead
+  of blocking check-in. Built and unit-tested on CI; not yet tried on a real Wayland desktop.
+- **Agent:** only one copy runs (opening it again shows the window); approval is picked up within
+  seconds without a restart; break picker shows minutes left.
+- **Onboarding guide** with screenshots: [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
 ## 0.1.0 — first version (December 2026)
 
 The first working version: the server app is complete for attendance and monitoring, and the

@@ -200,18 +200,23 @@ def start_break(device, ip: str, break_type: str, at=None) -> frappe._dict:
 				break_type, rule.window_start or "00:00", rule.window_end or "23:59"
 			),
 		)
-	used = sum(1 for b in wd.breaks if b.break_type == break_type)
-	if used >= rule.times_per_day:
+	usage = shift.break_usage(rule, wd.breaks, at)
+	if not usage.remaining_today:
+		if rule.allow_multiple:
+			raise AgentError(
+				"break_limit",
+				_("You have used all {0} minutes of {1} today.").format(rule.max_minutes, break_type),
+			)
 		raise AgentError("break_limit", _("You have already taken your {0} today.").format(break_type))
 
-	wd.append("breaks", {"break_type": break_type, "start": at, "allowed_minutes": rule.max_minutes})
+	wd.append("breaks", {"break_type": break_type, "start": at, "allowed_minutes": usage.allowed_minutes})
 	wd.status = ON_BREAK
 	_save(wd)
 	_employee_checkin(device.employee, "OUT", at, device.name, wd.name, "Break Start")
 	recompute(wd.name, at)
 	return frappe._dict(
 		work_day=wd.name,
-		message=_("{0} started. You have {1} minutes.").format(break_type, rule.max_minutes),
+		message=_("{0} started. You have {1} minutes.").format(break_type, usage.allowed_minutes),
 	)
 
 

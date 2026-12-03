@@ -184,6 +184,21 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
+   "label": "App Review",
+   "link_to": "mdesk-app-review",
+   "link_type": "Page",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
    "label": "App & Website Rules",
    "link_to": "mDesk App Rule",
    "link_type": "DocType",
@@ -252,7 +267,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-01 12:17:00.834997",
+ "modified": "2026-12-03 11:35:58.895721",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk",

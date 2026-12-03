@@ -1,0 +1,7 @@
+{
+  "uuid": "mdesk-helper@mdesk.app",
+  "name": "mDesk helper",
+  "description": "Lets the mDesk agent see which app is in front (its name, window title and process id) on Wayland. It does nothing else: no screenshots, no input, no network.",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "version": 1
+}

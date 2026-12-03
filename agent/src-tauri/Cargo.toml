@@ -1,6 +1,6 @@
 [package]
 name = "mdesk-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "mDesk desktop agent: attendance, activity and screenshots"
 authors = ["mDesk"]
 license = "GPL-3.0"
@@ -33,6 +33,7 @@ uuid = { version = "1", features = ["v4"] }
 rand = "0.8"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 xcap = "0.9"
+tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
 tempfile = "3"
@@ -68,3 +69,7 @@ windows = { version = "0.62", features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["screensaver"] }
+# Wayland: D-Bus (idle, GNOME extension, lock state) and the screenshot portal. Same versions
+# and features xcap already pulls in, so no new system packages.
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "screenshot"] }
+pollster = "1"

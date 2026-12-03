@@ -61,6 +61,7 @@ the site. Full steps, first-time setup and the desktop agent: **[docs/INSTALLATI
 
 | Document | For |
 |---|---|
+| [Team onboarding](docs/ONBOARDING.md) | Picture-by-picture guide for employees, managers and admins |
 | [Installation](docs/INSTALLATION.md) | Installing the app and the desktop agent, first-time setup, production checklist |
 | [User guide](docs/USER_GUIDE.md) | Admins, managers and employees: daily use, settings, reports |
 | [Changelog](CHANGELOG.md) | What's in each version |

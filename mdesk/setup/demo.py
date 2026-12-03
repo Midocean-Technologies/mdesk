@@ -35,6 +35,7 @@ PROFILES = {
 		("zoom.us", "", "Daily stand-up", 5),
 		("Google Chrome", "youtube.com", "YouTube", 3),
 		("Google Chrome", "news.ycombinator.com", "Hacker News", 2),
+		("Google Chrome", "notion.so", "Sprint notes — Notion", 3),
 	],
 	"sales": [
 		("Google Chrome", "linkedin.com", "LinkedIn Sales Navigator", 18),
@@ -44,6 +45,7 @@ PROFILES = {
 		("zoom.us", "", "Demo call — Northwind", 12),
 		("WhatsApp", "", "WhatsApp", 6),
 		("Google Chrome", "facebook.com", "Facebook", 4),
+		("Google Chrome", "cricbuzz.com", "Live score — Cricbuzz", 2),
 	],
 	"marketing": [
 		("Figma", "", "Campaign — November", 18),
@@ -53,6 +55,7 @@ PROFILES = {
 		("Google Chrome", "docs.google.com", "Content calendar", 8),
 		("Google Chrome", "instagram.com", "Instagram", 6),
 		("Google Chrome", "youtube.com", "YouTube", 6),
+		("Google Chrome", "trello.com", "Content board — Trello", 4),
 	],
 	"support": [
 		("Google Chrome", "support.example.com", "Ticket #4821 — Support", 26),
@@ -61,6 +64,7 @@ PROFILES = {
 		("zoom.us", "", "Customer call", 6),
 		("Google Chrome", "docs.google.com", "Knowledge base", 6),
 		("Google Chrome", "netflix.com", "Netflix", 2),
+		("Google Chrome", "chatgpt.com", "ChatGPT", 3),
 	],
 	"accounts": [
 		("Microsoft Excel", "", "GST reconciliation.xlsx", 25),
@@ -582,3 +586,54 @@ def refresh_live(confirm: int = 0):
 		)
 		frappe.db.commit()
 		print("refreshed:", name)
+
+
+def make_today(confirm: int = 0):
+	"""Add today's demo day (live states) for the demo team, a computer waiting for approval and the
+	0.2 options (multi-use Tea break, default shift). For screenshots and demos; developer sites only."""
+	if not (frappe.conf.developer_mode and int(confirm)):
+		frappe.throw("Demo data is only for developer sites. Pass confirm=1.")
+	rng = random.Random()
+	today = now().date()
+	jobs.auto_check_out()  # close earlier days left open (the scheduler doesn't run on dev sites)
+	frappe.db.commit()
+	frappe.db.set_value("mDesk Break Type", "Tea", {"allow_multiple": 1, "max_minutes": 30})
+	frappe.db.set_single_value("mDesk Settings", "default_shift", SHIFT)
+	frappe.clear_document_cache("mDesk Settings", "mDesk Settings")
+	modes = {
+		"Priya Sharma": "working",
+		"Arjun Mehta": "working",
+		"Neha Kapoor": "late",
+		"Rahul Verma": "break",
+		"Ananya Iyer": "working",
+		"Vikram Singh": "offline",
+		"Sara Thomas": "absent",
+		"Karan Patel": "working",
+	}
+	for name, _dept, profile, *_rest in PEOPLE:
+		emp = frappe.db.get_value("Employee", {"employee_name": name}, "name")
+		if not emp or frappe.db.exists("mDesk Work Day", {"employee": emp, "date": today}):
+			continue
+		dev = frappe.db.get_value("mDesk Device", {"employee": emp, "status": "Approved"}, "name")
+		if not dev:
+			continue
+		device = frappe._dict(frappe.db.get_value("mDesk Device", dev, devices.DEVICE_FIELDS, as_dict=True))
+		_simulate_day(device, emp, name, profile, today, rng, today_mode=modes[name], screenshots_on=True)
+		frappe.db.commit()
+		print("today:", name)
+
+	sara = frappe.db.get_value("Employee", {"employee_name": "Sara Thomas"}, "name")
+	if sara and not frappe.db.exists("mDesk Device", {"employee": sara, "status": "Pending Approval"}):
+		out = devices.create_device(sara, "Personal")
+		devices.enroll(
+			{
+				"code": out["code"],
+				"hostname": "sara-home-pc",
+				"os": "windows",
+				"os_version": "Windows 11 Home",
+				"agent_version": "0.2.0",
+			},
+			"192.168.1.20",
+		)
+	frappe.db.commit()
+	refresh_live(confirm=1)

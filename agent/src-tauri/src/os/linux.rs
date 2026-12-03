@@ -1,10 +1,14 @@
-//! Ubuntu / Linux on X11: `x11rb` (pure Rust, no Xlib) for the active window (EWMH) and the
-//! MIT-SCREEN-SAVER idle counter; `xcap` takes the screenshots.
+//! Ubuntu / Linux.
 //!
-//! On Wayland none of this is possible without a prompt, so the agent reports
-//! `session_type = "wayland"` and `screen_recording = false`; the server turns that into the
-//! "log in with Ubuntu on Xorg" issue (and can refuse check-in). Browser domains: TODO (no
-//! portable API; AT-SPI would be the route).
+//! * **X11**: `x11rb` (pure Rust, no Xlib) for the active window (EWMH) and the
+//!   MIT-SCREEN-SAVER idle counter; `xcap` takes the screenshots.
+//! * **Wayland** (agent 0.2): D-Bus instead (see `desktop_bus.rs`) — Mutter / freedesktop idle
+//!   time, the mDesk GNOME Shell extension for the window in front, and the xdg-desktop-portal
+//!   for screenshots. What doesn't work is reported in `capabilities`; the server turns it into
+//!   warnings (`active_window_unavailable`, `idle_unavailable`) or the blocking
+//!   `screen_recording_missing` issue.
+//!
+//! Browser domains: TODO (no portable API; AT-SPI would be the route).
 
 use std::process::Command;
 use std::sync::Mutex;
@@ -15,7 +19,8 @@ use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt as _, Window};
 use x11rb::rust_connection::RustConnection;
 
-use super::{hash_machine_id, known_app_name, ActiveWindow, Permissions, Platform};
+use super::desktop_bus::DesktopBus;
+use super::{hash_machine_id, known_app_name, ActiveWindow, Capabilities, Permissions, Platform};
 
 fn is_wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE")
@@ -144,10 +149,22 @@ fn app_name(comm: Option<&str>, class: Option<&str>) -> String {
         .to_string()
 }
 
+/// The window reported by the GNOME Shell extension (Wayland). `class` is the app id there.
+fn helper_window(class: &str, title: &str, pid: u32) -> ActiveWindow {
+    let comm = (pid > 0).then(|| proc_comm(pid)).flatten();
+    let class = (!class.is_empty()).then_some(class);
+    ActiveWindow {
+        app: app_name(comm.as_deref(), class),
+        title: title.to_string(),
+    }
+}
+
 #[derive(Default)]
 pub struct LinuxPlatform {
     /// Lazily opened X connection; dropped and reopened if the server goes away.
     x: Mutex<Option<X11>>,
+    /// Session-bus services (Wayland, and the lock state on both).
+    bus: DesktopBus,
 }
 
 impl LinuxPlatform {
@@ -223,10 +240,17 @@ impl Platform for LinuxPlatform {
     }
 
     fn idle_seconds(&self) -> Option<u64> {
+        if is_wayland() {
+            return self.bus.idle_ms().map(|ms| ms / 1000);
+        }
         self.with_x(|x| x.idle_ms()).map(|ms| u64::from(ms) / 1000)
     }
 
     fn active_window(&self) -> Option<ActiveWindow> {
+        if is_wayland() {
+            let (class, title, pid) = self.bus.focused_window().ok().flatten()?;
+            return Some(helper_window(&class, &title, pid));
+        }
         let info = self.with_x(|x| x.active()).flatten()?;
         let comm = info.pid.and_then(proc_comm);
         Some(ActiveWindow {
@@ -239,15 +263,61 @@ impl Platform for LinuxPlatform {
         None // TODO: AT-SPI address bar (Chrome/Firefox expose it when accessibility is on).
     }
 
+    /// Cheap (no I/O): what the last checks found.
     fn permissions(&self) -> Permissions {
-        let x11 = !is_wayland();
         Permissions {
-            screen_recording: x11,
-            accessibility: x11,
+            screen_recording: !is_wayland() || self.bus.portal_state().allows_screenshots(),
+            accessibility: true,
         }
     }
 
-    fn request_screen_recording(&self) {}
+    fn can_capture_screen(&self) -> bool {
+        !is_wayland() || self.bus.screenshots_possible()
+    }
+
+    /// Wayland: take one screenshot through the portal and throw it away, so the desktop asks
+    /// the employee now (only when they click *Allow screenshots*).
+    fn request_screen_recording(&self) {
+        if is_wayland() {
+            self.bus.reset_refusal();
+            match self.bus.capture() {
+                Ok(_) => eprintln!("[mdesk] screenshot portal: allowed"),
+                Err(e) => eprintln!("[mdesk] screenshot portal: {e}"),
+            }
+        }
+    }
+
+    fn session_locked(&self) -> Option<bool> {
+        self.bus.locked()
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        if is_wayland() {
+            return Capabilities {
+                screenshots: self.bus.screenshots_possible(),
+                active_window: self.bus.focused_window().is_ok(),
+                idle: self.bus.idle_ms().is_some(),
+            };
+        }
+        Capabilities {
+            screenshots: self.with_x(|_| Ok(())).is_some(),
+            active_window: self.with_x(|x| x.active()).is_some(),
+            idle: self.with_x(|x| x.idle_ms()).is_some(),
+        }
+    }
+
+    /// Wayland: one portal screenshot of the whole desktop (all monitors in one image).
+    fn capture_screens(&self) -> Option<Result<Vec<image::RgbaImage>, String>> {
+        if !is_wayland() {
+            return None; // xcap over X11
+        }
+        Some(
+            self.bus
+                .capture()
+                .map(|img| vec![img])
+                .map_err(|e| e.to_string()),
+        )
+    }
 
     fn open_permission_settings(&self) {}
 }
@@ -282,6 +352,21 @@ mod tests {
     }
 
     #[test]
+    fn helper_windows() {
+        let w = helper_window("org.gnome.Nautilus", "Downloads", 0);
+        assert_eq!((w.app.as_str(), w.title.as_str()), ("Files", "Downloads"));
+        assert_eq!(
+            helper_window("google-chrome", "GitHub", 0).app,
+            "Google Chrome"
+        );
+        assert_eq!(
+            helper_window("com.example.Tool", "x", 0).app,
+            "com.example.Tool"
+        );
+        assert_eq!(helper_window("", "x", 0).app, "");
+    }
+
+    #[test]
     fn facts_do_not_panic() {
         // Works with or without an X display (CI has none).
         let p = LinuxPlatform::default();
@@ -290,6 +375,9 @@ mod tests {
         assert!(!p.hostname().is_empty());
         let _ = p.idle_seconds();
         let _ = p.active_window();
+        let _ = p.capabilities();
+        let _ = p.session_locked();
+        assert!(p.permissions().accessibility);
         assert!(matches!(p.session_type().as_str(), "x11" | "wayland"));
     }
 }

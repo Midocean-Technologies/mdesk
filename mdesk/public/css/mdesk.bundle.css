@@ -547,3 +547,14 @@
 	font-family: var(--font-stack-monospace, monospace);
 	text-align: center;
 }
+
+/* app review */
+.mdesk-c-productive:hover {
+	color: var(--mdesk-productive);
+	border-color: var(--mdesk-productive);
+}
+
+.mdesk-c-unproductive:hover {
+	color: var(--mdesk-unproductive);
+	border-color: var(--mdesk-unproductive);
+}

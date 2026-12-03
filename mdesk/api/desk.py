@@ -435,3 +435,138 @@ def delete_day_screenshots(employee: str, date: str) -> int:
 		"mDesk Screenshot", filters={"employee": employee, "date": getdate(date)}, pluck="name"
 	)
 	return delete_screenshots(names)
+
+
+# --------------------------------------------------------------------------- app review
+
+CATEGORIES = ("Productive", "Unproductive", "Neutral")
+
+
+def _require_reviewer():
+	if not (is_admin() or _is_manager()):
+		frappe.throw(_("Only managers and mDesk admins can review apps."), frappe.PermissionError)
+
+
+def _usage(employees: list[str] | None, days: int) -> dict:
+	"""Active seconds and people per (type, pattern) over the last `days`, for `employees`."""
+	conditions = ["date >= %(since)s", "outside_work = 0"]
+	values = {"since": now().date() - timedelta(days=days)}
+	if employees is not None:
+		conditions.append("employee in %(employees)s")
+		values["employees"] = employees or [""]
+	where = " and ".join(conditions)
+	rows = frappe.db.sql(
+		f"""select if(domain != '', 'Website', 'Application') rule_type,
+			lower(if(domain != '', domain, app)) pattern,
+			sum(active_seconds) active, count(distinct employee) people, max(title) sample_title
+		from `tabmDesk Activity Log` where {where}
+		group by rule_type, pattern""",
+		values,
+		as_dict=True,
+	)
+	return {(r.rule_type, r.pattern): r for r in rows}
+
+
+@frappe.whitelist()
+def app_suggestions(days: int = 7) -> dict:
+	"""Apps and websites the team used that nobody has classified yet, most used first."""
+	_require_reviewer()
+	days = max(1, min(90, cint(days) or 7))
+	team = visible_employees(what=TIMELINE)
+	usage = _usage(team, days)
+	rules = frappe.get_all(
+		"mDesk App Rule",
+		filters={"category": "Uncategorised", "enabled": 1, "applies_to": "Everyone"},
+		fields=["name", "rule_type", "pattern", "first_seen", "first_seen_by"],
+	)
+	department_rules = {}
+	for r in frappe.get_all(
+		"mDesk App Rule",
+		filters={"applies_to": "Department", "enabled": 1},
+		fields=["rule_type", "pattern", "department", "category"],
+	):
+		department_rules.setdefault((r.rule_type, r.pattern.lower()), []).append(
+			{"department": r.department, "category": r.category}
+		)
+	names = dict(frappe.get_all("Employee", fields=["name", "employee_name"], as_list=True))
+	out = []
+	for r in rules:
+		key = (r.rule_type, (r.pattern or "").lower())
+		u = usage.get(key)
+		if team is not None and not u:
+			continue  # managers see what their own team used
+		out.append(
+			{
+				"name": r.name,
+				"rule_type": r.rule_type,
+				"pattern": r.pattern,
+				"first_seen": r.first_seen,
+				"first_seen_by": names.get(r.first_seen_by) if r.first_seen_by else None,
+				"active_seconds": flt(u.active) if u else 0,
+				"people": cint(u.people) if u else 0,
+				"sample_title": (u.sample_title or "")[:140] if u else "",
+				"department_rules": department_rules.get(key, []),
+			}
+		)
+	out.sort(key=lambda x: (-x["active_seconds"], x["pattern"].lower()))
+	reviewed = frappe.get_all(
+		"mDesk App Rule",
+		filters={"reviewed_on": ("is", "set")},
+		fields=[
+			"name",
+			"rule_type",
+			"pattern",
+			"category",
+			"applies_to",
+			"department",
+			"employee",
+			"reviewed_by",
+			"reviewed_on",
+		],
+		order_by="reviewed_on desc",
+		limit=20,
+	)
+	return {"suggestions": out, "reviewed": reviewed, "days": days, "is_admin": is_admin()}
+
+
+@frappe.whitelist(methods=["POST"])
+def classify_apps(names, category: str, department: str | None = None) -> int:
+	"""Set the category of suggested rules — for everyone, or as a rule for one department."""
+	_require_reviewer()
+	if category not in CATEGORIES:
+		frappe.throw(_("Choose Productive, Unproductive or Neutral."))
+	if department and not frappe.db.exists("Department", department):
+		frappe.throw(_("Department {0} not found").format(department))
+	count = 0
+	for name in _names(names):
+		rule = frappe.get_doc("mDesk App Rule", name)
+		if department:
+			existing = frappe.db.get_value(
+				"mDesk App Rule",
+				{
+					"rule_type": rule.rule_type,
+					"pattern": rule.pattern,
+					"applies_to": "Department",
+					"department": department,
+				},
+				"name",
+			)
+			target = (
+				frappe.get_doc("mDesk App Rule", existing) if existing else frappe.new_doc("mDesk App Rule")
+			)
+			target.update(
+				{
+					"rule_type": rule.rule_type,
+					"pattern": rule.pattern,
+					"applies_to": "Department",
+					"department": department,
+					"category": category,
+					"enabled": 1,
+				}
+			)
+			target.save(ignore_permissions=True)
+		else:
+			rule.category = category
+			rule.save(ignore_permissions=True)
+		count += 1
+	return count

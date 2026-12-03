@@ -35,6 +35,9 @@ class mDeskAppRule(Document):
 			frappe.throw(
 				_("A rule for {0} with the same scope already exists: {1}").format(self.pattern, duplicate)
 			)
+		if self.category != "Uncategorised" and (self.is_new() or self.has_value_changed("category")):
+			self.reviewed_by = frappe.session.user
+			self.reviewed_on = frappe.utils.now_datetime()
 
 	def on_update(self):
 		from mdesk.services.activity import clear_rules_cache

@@ -1,0 +1,11 @@
+[Desktop Entry]
+# Hidden entry whose file name matches the app id the agent registers with the screenshot
+# portal (org.freedesktop.host.portal.Registry), so the desktop can name mDesk in its
+# permission dialog and remember the answer. The visible menu entry is mDesk.desktop.
+Type=Application
+Name=mDesk
+Comment=mDesk attendance and activity agent
+Exec=/usr/bin/mdesk-agent
+Icon=mdesk-agent
+Terminal=false
+NoDisplay=true

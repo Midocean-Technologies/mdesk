@@ -10,6 +10,7 @@ from mdesk.tests.utils import (
 	DAY,
 	HOME_IP,
 	OFFICE_IP,
+	SHIFT,
 	at,
 	make_device,
 	make_employee,
@@ -22,7 +23,12 @@ from mdesk.tests.utils import (
 class TestAttendance(IntegrationTestCase):
 	def setUp(self):
 		reset_caches()
-		set_settings(network_mode="Office Networks", require_shift=1, block_if_monitoring_unavailable=1)
+		set_settings(
+			network_mode="Office Networks",
+			require_shift=1,
+			block_if_monitoring_unavailable=1,
+			default_shift=None,
+		)
 		make_network()
 		self.employee = make_employee("Asha")
 		self.device = make_device(self.employee)
@@ -121,6 +127,30 @@ class TestAttendance(IntegrationTestCase):
 		set_settings(require_shift=0)
 		self.assertTrue(workday.check_in(device, OFFICE_IP, at(9, 0)).work_day)
 
+	def test_default_shift_from_settings(self):
+		employee = make_employee("Divya", default_shift=None)
+		device = make_device(employee)
+		set_settings(require_shift=1, default_shift=SHIFT)
+		self.assertEqual(self.code(workday.check_in, device, OFFICE_IP, at(7, 30)), "check_in_not_open")
+		wd = workday.check_in(device, OFFICE_IP, at(9, 20)).work_day
+		doc = frappe.get_doc("mDesk Work Day", wd)
+		self.assertEqual((doc.shift_type, doc.late_entry), (SHIFT, 1))
+		set_settings(default_shift=None)
+
+	def test_employee_shift_beats_the_settings_default(self):
+		frappe.get_doc(
+			{
+				"doctype": "Shift Type",
+				"name": "_Test mDesk Late Shift",
+				"start_time": "12:00:00",
+				"end_time": "20:00:00",
+			}
+		).insert(ignore_permissions=True)
+		set_settings(default_shift="_Test mDesk Late Shift")
+		wd = workday.check_in(self.device, OFFICE_IP, at(9, 5)).work_day
+		self.assertEqual(frappe.db.get_value("mDesk Work Day", wd, "shift_type"), SHIFT)
+		set_settings(default_shift=None)
+
 	# ----------------------------------------------------------------- full day
 
 	def test_full_day_with_breaks(self):
@@ -175,6 +205,30 @@ class TestAttendance(IntegrationTestCase):
 		self.assertEqual(
 			self.code(workday.check_in, self.device, OFFICE_IP, at(17, 40)), "already_checked_out"
 		)
+
+	def test_multiple_breaks_share_a_daily_total(self):
+		frappe.db.set_value("mDesk Break Type", "Tea", {"allow_multiple": 1, "max_minutes": 30})
+		wd = workday.check_in(self.device, OFFICE_IP, at(9, 0)).work_day
+		for start, end in ((at(10, 0), at(10, 10)), (at(11, 0), at(11, 5)), (at(15, 0), at(15, 5))):
+			workday.start_break(self.device, OFFICE_IP, "Tea", start)
+			workday.end_break(self.device, OFFICE_IP, end)
+		# 20 of 30 minutes used: the next break may last 10 minutes
+		out = workday.start_break(self.device, OFFICE_IP, "Tea", at(16, 0))
+		self.assertIn("10 minutes", out.message)
+		workday.end_break(self.device, OFFICE_IP, at(16, 15))  # 5 minutes over what was left
+		doc = frappe.get_doc("mDesk Work Day", wd)
+		self.assertEqual([b.allowed_minutes for b in doc.breaks], [30, 20, 15, 10])
+		self.assertEqual(doc.breaks[-1].overrun, 1)
+		self.assertEqual(doc.break_overrun, 1)
+		self.assertEqual(
+			self.code(workday.start_break, self.device, OFFICE_IP, "Tea", at(16, 30)), "break_limit"
+		)
+
+		from mdesk.services import shift as shift_service
+
+		rule = next(r for r in shift_service.break_rules(workday._shift_of(doc)) if r.break_type == "Tea")
+		usage = shift_service.break_usage(rule, doc.breaks, at(16, 30))
+		self.assertEqual((usage.remaining_today, usage.remaining_minutes), (0, 0))
 
 	def test_check_out_during_break_closes_the_break(self):
 		wd = workday.check_in(self.device, OFFICE_IP, at(9, 0)).work_day

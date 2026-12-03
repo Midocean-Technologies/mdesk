@@ -143,6 +143,8 @@ input:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
   color: var(--amber);
 }
 .banner.error { background: var(--red-bg); color: var(--red); }
+.banner.soft { background: var(--blue-bg); color: var(--blue); }
+.banner .hint { margin-top: 3px; opacity: 0.85; font-size: 12px; }
 .banner .btn { margin-top: 6px; padding: 5px 10px; font-size: 12px; }
 
 .timer-card {

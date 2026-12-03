@@ -4,6 +4,8 @@
 //! [`Platform`] trait only.
 
 #[cfg(target_os = "linux")]
+mod desktop_bus;
+#[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -19,11 +21,19 @@ pub struct ActiveWindow {
     pub title: String,
 }
 
-/// Permissions the agent needs from the OS. `None` means "not applicable on this OS".
+/// Permissions the agent needs from the OS. `accessibility` is informational only.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Permissions {
     pub screen_recording: bool,
     pub accessibility: bool,
+}
+
+/// What the agent can actually do on this computer (heartbeat `capabilities`, contract 0.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Capabilities {
+    pub screenshots: bool,
+    pub active_window: bool,
+    pub idle: bool,
 }
 
 pub trait Platform: Send + Sync {
@@ -41,7 +51,8 @@ pub trait Platform: Send + Sync {
     /// Domain of the active tab when `app` is a supported browser. Never the full URL.
     fn browser_domain(&self, app: &str) -> Option<String>;
     fn permissions(&self) -> Permissions;
-    /// Ask the OS to show its screen-recording prompt (once per launch at most).
+    /// Ask the OS for screenshot permission (macOS prompt once per launch; Wayland: one
+    /// screenshot through the portal, discarded, so the desktop asks the employee).
     fn request_screen_recording(&self);
     /// Open the OS settings page where the employee can grant permissions.
     fn open_permission_settings(&self);
@@ -51,6 +62,18 @@ pub trait Platform: Send + Sync {
     }
     /// `Some(true)` while the session is locked; `None` when the OS can't tell us.
     fn session_locked(&self) -> Option<bool> {
+        None
+    }
+    /// What works right now. May talk to the OS (D-Bus on Linux): call it off the UI thread.
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            screenshots: self.can_capture_screen(),
+            active_window: true,
+            idle: true,
+        }
+    }
+    /// Take the screenshots this OS's own way (Wayland portal). `None` = use `xcap`.
+    fn capture_screens(&self) -> Option<Result<Vec<image::RgbaImage>, String>> {
         None
     }
 }
@@ -179,6 +202,12 @@ pub fn known_app_name(raw: &str) -> Option<&'static str> {
         "thunderbird" => "Thunderbird",
         "explorer" => "File Explorer",
         "nautilus" | "org.gnome.nautilus" => "Files",
+        "org.gnome.terminal" | "org.gnome.ptyxis" | "ptyxis" | "org.gnome.console" | "kgx" => {
+            "Terminal"
+        }
+        "gnome-text-editor" | "org.gnome.texteditor" | "gedit" | "org.gnome.gedit" => "Text Editor",
+        "org.kde.dolphin" | "dolphin" => "Dolphin",
+        "org.kde.konsole" => "Konsole",
         "notepad" => "Notepad",
         "notepad++" => "Notepad++",
         "cmd" => "Command Prompt",
@@ -198,6 +227,51 @@ pub fn known_app_name(raw: &str) -> Option<&'static str> {
         "gimp" | "gimp-2.10" => "GIMP",
         _ => return None,
     })
+}
+
+/// Local path of a `file://` URI (as the screenshot portal returns), percent-decoded.
+pub fn file_uri_to_path(uri: &str) -> Option<std::path::PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    // Optional host part: file://localhost/home/… or file:///home/…
+    let path = if rest.starts_with('/') {
+        rest
+    } else {
+        let slash = rest.find('/')?;
+        let host = &rest[..slash];
+        if !host.eq_ignore_ascii_case("localhost") {
+            return None;
+        }
+        &rest[slash..]
+    };
+    let path = path.split(['?', '#']).next().unwrap_or(path);
+    let bytes = path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3])
+                .ok()
+                .and_then(|h| u8::from_str_radix(h, 16).ok());
+            if let Some(b) = hex {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(out)))
+    }
+    #[cfg(not(unix))]
+    {
+        Some(std::path::PathBuf::from(
+            String::from_utf8_lossy(&out).into_owned(),
+        ))
+    }
 }
 
 /// SHA-256 of a raw machine identifier, shortened. The server only needs a stable value.
@@ -286,6 +360,33 @@ mod tests {
         assert_eq!(known_app_name("SomeTool.exe"), None);
         assert!(is_browser(known_app_name("msedge.exe").unwrap()));
         assert!(is_browser(known_app_name("firefox").unwrap()));
+    }
+
+    #[test]
+    fn file_uris() {
+        use std::path::PathBuf;
+        assert_eq!(
+            file_uri_to_path(
+                "file:///home/asha/Pictures/Screenshots/Screenshot%20From%202026-12-03.png"
+            ),
+            Some(PathBuf::from(
+                "/home/asha/Pictures/Screenshots/Screenshot From 2026-12-03.png"
+            ))
+        );
+        assert_eq!(
+            file_uri_to_path("file://localhost/tmp/a.png"),
+            Some(PathBuf::from("/tmp/a.png"))
+        );
+        assert_eq!(
+            file_uri_to_path("file:///tmp/%E0%A4%85.png"),
+            Some(PathBuf::from("/tmp/अ.png"))
+        );
+        assert_eq!(file_uri_to_path("file://otherhost/tmp/a.png"), None);
+        assert_eq!(file_uri_to_path("https://example.com/a.png"), None);
+        assert_eq!(
+            file_uri_to_path("file:///tmp/100%.png"),
+            Some(PathBuf::from("/tmp/100%.png"))
+        );
     }
 
     #[test]

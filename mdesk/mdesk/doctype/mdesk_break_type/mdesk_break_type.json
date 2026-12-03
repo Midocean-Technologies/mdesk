@@ -10,6 +10,7 @@
  "field_order": [
   "break_name",
   "enabled",
+  "allow_multiple",
   "max_minutes",
   "times_per_day",
   "paid",
@@ -35,6 +36,7 @@
   },
   {
    "default": "30",
+   "description": "Per break, or the daily total when Allow multiple breaks is on.",
    "fieldname": "max_minutes",
    "fieldtype": "Int",
    "in_list_view": 1,
@@ -43,6 +45,7 @@
   },
   {
    "default": "1",
+   "depends_on": "eval:!doc.allow_multiple",
    "fieldname": "times_per_day",
    "fieldtype": "Int",
    "in_list_view": 1,
@@ -74,12 +77,19 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "default": "0",
+   "description": "Take this break as often as needed during the day; Max minutes becomes the total for the day.",
+   "fieldname": "allow_multiple",
+   "fieldtype": "Check",
+   "label": "Allow multiple breaks"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 12:06:59.727570",
+ "modified": "2026-12-03 11:33:44.449291",
  "modified_by": "Administrator",
  "module": "mDesk",
  "name": "mDesk Break Type",

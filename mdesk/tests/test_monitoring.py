@@ -50,6 +50,7 @@ class MonitoringBase(IntegrationTestCase):
 			capture_titles=1,
 			capture_domains=1,
 			blur_screenshots=0,
+			default_shift=None,
 		)
 		make_network()
 		self.dept = make_department("_Test mDesk Sales")
@@ -75,7 +76,7 @@ class TestActivity(MonitoringBase):
 		self.assertEqual(matcher.category("_Test Browser", "m.videos.test"), "Productive")
 		self.assertEqual(matcher.category("_Test Browser", "network.test"), "Productive")
 		self.assertEqual(matcher.category("_Test Browser", ""), "Neutral")
-		other = activity.RuleMatcher("someone-else", None)
+		other = activity.RuleMatcher(make_employee("Other"), None)
 		self.assertEqual(other.category("_Test Browser", "videos.test"), "Unproductive")
 		self.assertEqual(other.category("_Test Browser", "notvideos.test"), "Uncategorised")
 		self.assertTrue(
@@ -268,12 +269,18 @@ class TestDevices(MonitoringBase):
 		hb = {"permissions": {"screen_recording": True, "accessibility": False}, "session_type": "aqua"}
 		device = devices.heartbeat(device_row(self.device.name), hb, OFFICE_IP, at=at(9, 0))
 		self.assertEqual(device.monitoring_ok, 1)
-		self.assertEqual(_full_state(device_row(self.device.name))["monitoring"], {"ok": True, "issues": []})
+		self.assertEqual(
+			_full_state(device_row(self.device.name))["monitoring"],
+			{"ok": True, "issues": [], "warnings": []},
+		)
 
 		hb = {"permissions": {"screen_recording": False}, "session_type": "wayland"}
 		devices.heartbeat(device_row(self.device.name), hb, OFFICE_IP, at=at(9, 1))
 		monitoring = _full_state(device_row(self.device.name))["monitoring"]
-		self.assertEqual(monitoring, {"ok": False, "issues": ["screen_recording_missing", "wayland_session"]})
+		self.assertEqual(
+			monitoring,
+			{"ok": False, "issues": ["screen_recording_missing", "wayland_session"], "warnings": []},
+		)
 
 	def test_status_changes_only_through_actions(self):
 		doc = frappe.get_doc("mDesk Device", self.device.name)
@@ -395,3 +402,110 @@ class TestDeskApi(MonitoringBase):
 			desk.create_enrollment_code(employee=self.employee)
 		with self.assertRaises(frappe.PermissionError):
 			desk.live_board()
+
+	def test_wayland_capabilities_give_warnings_not_blocks(self):
+		from mdesk.api.agent import _full_state
+
+		hb = {
+			"session_type": "wayland",
+			"permissions": {"screen_recording": True},
+			"capabilities": {"screenshots": True, "active_window": False, "idle": True},
+		}
+		device = devices.heartbeat(device_row(self.device.name), hb, OFFICE_IP, at=at(9, 0))
+		self.assertEqual(device.monitoring_ok, 1)
+		monitoring = _full_state(device_row(self.device.name))["monitoring"]
+		self.assertEqual(monitoring, {"ok": True, "issues": [], "warnings": ["active_window_unavailable"]})
+
+		old_agent = {"session_type": "wayland", "permissions": {"screen_recording": False}}
+		devices.heartbeat(device_row(self.device.name), old_agent, OFFICE_IP, at=at(9, 1))
+		monitoring = _full_state(device_row(self.device.name))["monitoring"]
+		self.assertEqual(monitoring["issues"], ["screen_recording_missing", "wayland_session"])
+		self.assertFalse(monitoring["ok"])
+
+	def test_breaks_payload_shows_minutes_left(self):
+		from mdesk.api.agent import _breaks_payload
+
+		frappe.db.set_value("mDesk Break Type", "Tea", {"allow_multiple": 1, "max_minutes": 30})
+		wd = workday.check_in(self.device, OFFICE_IP, at(9, 0)).work_day
+		workday.start_break(self.device, OFFICE_IP, "Tea", at(10, 0))
+		workday.end_break(self.device, OFFICE_IP, at(10, 12))
+		payload = _breaks_payload(self.employee, {"work_day": wd}, None, at(10, 30))
+		tea = next(b for b in payload if b["break_type"] == "Tea")
+		self.assertEqual(
+			(tea["allow_multiple"], tea["remaining_today"], tea["remaining_minutes"]), (True, 1, 18)
+		)
+		lunch = next(b for b in payload if b["break_type"] == "Lunch")
+		self.assertEqual(
+			(lunch["allow_multiple"], lunch["remaining_today"], lunch["remaining_minutes"]), (False, 1, 45)
+		)
+
+
+class TestAppReview(MonitoringBase):
+	def setUp(self):
+		super().setUp()
+		self.manager_user = make_user("_test_mdesk_reviewer@example.com", ("Employee", "mDesk Manager"))
+		manager = make_employee("Reviewer", user=self.manager_user)
+		frappe.db.set_value("Employee", self.employee, "reports_to", manager)
+		workday.check_in(self.device, OFFICE_IP, at(9, 0))
+		activity.ingest(
+			self.device,
+			[segment(at(9, 1), app="_Test Browser", domain="newtool.test", title="New tool — dashboard")],
+			at=at(9, 5),
+		)
+
+	def test_suggestion_is_created_with_who_and_usage(self):
+		from mdesk.api import desk
+
+		rule = frappe.get_doc("mDesk App Rule", {"pattern": "newtool.test"})
+		self.assertEqual(
+			(rule.category, rule.auto_created, rule.first_seen_by), ("Uncategorised", 1, self.employee)
+		)
+		frappe.set_user(self.manager_user)
+		out = desk.app_suggestions(days=90)
+		row = next(r for r in out["suggestions"] if r["pattern"] == "newtool.test")
+		self.assertEqual((row["active_seconds"], row["people"]), (60, 1))
+		self.assertIn("New tool", row["sample_title"])
+
+	def test_manager_classifies_for_everyone_or_a_department(self):
+		from mdesk.api import desk
+
+		rule = frappe.get_doc("mDesk App Rule", {"pattern": "newtool.test"})
+		frappe.set_user(self.manager_user)
+		desk.classify_apps([rule.name], "Productive", department=self.dept)
+		dept_rule = frappe.get_doc(
+			"mDesk App Rule", {"pattern": "newtool.test", "applies_to": "Department", "department": self.dept}
+		)
+		self.assertEqual((dept_rule.category, dept_rule.reviewed_by), ("Productive", self.manager_user))
+		self.assertEqual(frappe.db.get_value("mDesk App Rule", rule.name, "category"), "Uncategorised")
+		# the employee is in that department, so their activity is now productive
+		self.assertEqual(
+			frappe.db.get_value("mDesk Activity Log", {"domain": "newtool.test"}, "category"), "Productive"
+		)
+
+		desk.classify_apps([rule.name], "Unproductive")
+		rule.reload()
+		self.assertEqual((rule.category, rule.reviewed_by), ("Unproductive", self.manager_user))
+		self.assertTrue(rule.reviewed_on)
+		self.assertNotIn("newtool.test", [r["pattern"] for r in desk.app_suggestions(days=90)["suggestions"]])
+		with self.assertRaises(frappe.ValidationError):
+			desk.classify_apps([rule.name], "Uncategorised")
+
+	def test_employees_cannot_review(self):
+		from mdesk.api import desk
+
+		staff = make_user("_test_mdesk_staff9@example.com", ("Employee",))
+		frappe.set_user(staff)
+		with self.assertRaises(frappe.PermissionError):
+			desk.app_suggestions()
+		with self.assertRaises(frappe.PermissionError):
+			desk.classify_apps([], "Productive")
+
+	def test_daily_notification_for_new_suggestions(self):
+		frappe.db.set_value("mDesk App Rule", {"pattern": "newtool.test"}, "first_seen", at(9, 5))
+		sent = jobs.notify_new_suggestions(at=at(18, 0))
+		self.assertGreaterEqual(sent, 1)
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log", {"for_user": self.manager_user, "link": "/desk/mdesk-app-review"}
+			)
+		)

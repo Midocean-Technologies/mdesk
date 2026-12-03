@@ -114,6 +114,53 @@ def _live_status(wd, device, idle_threshold: int, offline_after: timedelta, at) 
 	return "Active"
 
 
+def leaves_on(employees: list[str], on_date) -> dict:
+	"""Frappe HR Leave Applications covering `on_date`: approved (submitted) or applied (open)."""
+	rows = frappe.get_all(
+		"Leave Application",
+		filters={
+			"employee": ("in", employees or [""]),
+			"from_date": ("<=", on_date),
+			"to_date": (">=", on_date),
+			"docstatus": ("<", 2),
+			"status": ("in", ["Open", "Approved"]),
+		},
+		fields=[
+			"name",
+			"employee",
+			"leave_type",
+			"from_date",
+			"to_date",
+			"status",
+			"docstatus",
+			"half_day",
+			"half_day_date",
+		],
+		order_by="docstatus desc, from_date asc",
+	)
+	out = {}
+	for r in rows:
+		approved = r.docstatus == 1 and r.status == "Approved"
+		applied = r.docstatus == 0 and r.status == "Open"
+		if not (approved or applied):
+			continue
+		current = out.get(r.employee)
+		if current and current["approved"]:
+			continue  # an approved leave beats a pending one
+		half_day = bool(cint(r.half_day)) and (
+			not r.half_day_date or getdate(r.half_day_date) == getdate(on_date) or r.from_date == r.to_date
+		)
+		out[r.employee] = {
+			"name": r.name,
+			"leave_type": r.leave_type,
+			"from_date": r.from_date,
+			"to_date": r.to_date,
+			"approved": approved,
+			"half_day": half_day,
+		}
+	return out
+
+
 @frappe.whitelist()
 def live_board(department: str | None = None, show_all: int = 0) -> dict:
 	"""Cards for employees who connected a computer (any device record), or everyone."""
@@ -188,6 +235,7 @@ def live_board(department: str | None = None, show_all: int = 0) -> dict:
 		):
 			shots[row.employee] = row
 
+	leaves = leaves_on([p.name for p in people], at.date())
 	cards, counts = [], {}
 	for p in people:
 		row = by_employee.get(p.name)
@@ -195,6 +243,9 @@ def live_board(department: str | None = None, show_all: int = 0) -> dict:
 		wd = frappe._dict(workday.live(doc, at)) if doc else None
 		device = device_by_employee.get(p.name)
 		status = _live_status(wd, device, idle_threshold, offline_after, at)
+		leave = leaves.get(p.name)
+		if leave and leave["approved"] and not leave["half_day"] and status == "Not Checked In":
+			status = "On Leave"
 		counts[status] = counts.get(status, 0) + 1
 		st = workday.state(p.name, at) if wd else {}
 		shot = shots.get(p.name)
@@ -222,9 +273,10 @@ def live_board(department: str | None = None, show_all: int = 0) -> dict:
 				"last_seen": device.last_seen if device else None,
 				"last_screenshot": shot.thumbnail if shot else None,
 				"last_screenshot_at": shot.taken_at if shot else None,
+				"leave": leave,
 			}
 		)
-	order = ["Active", "Idle", "On Break", "Offline", "Not Checked In", "Checked Out"]
+	order = ["Active", "Idle", "On Break", "Offline", "On Leave", "Not Checked In", "Checked Out"]
 	cards.sort(key=lambda c: (order.index(c["status"]), c["employee_name"] or ""))
 	return {"cards": cards, "counts": counts, "server_time": at}
 

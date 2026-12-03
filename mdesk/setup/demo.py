@@ -635,5 +635,37 @@ def make_today(confirm: int = 0):
 			},
 			"192.168.1.20",
 		)
+	_demo_leave("Sara Thomas", "Approved", 1)
+	_demo_leave("Rohan Das", "Open", 0)
 	frappe.db.commit()
 	refresh_live(confirm=1)
+
+
+def _demo_leave(employee_name: str, status: str, docstatus: int):
+	"""A Leave Application covering today (demo only: skips leave allocation checks)."""
+	emp = frappe.db.get_value("Employee", {"employee_name": employee_name}, "name")
+	day = now().date()
+	if not emp or frappe.db.exists(
+		"Leave Application", {"employee": emp, "from_date": ("<=", day), "to_date": (">=", day)}
+	):
+		return
+	leave_type = "Casual Leave" if status == "Approved" else "Sick Leave"
+	if not frappe.db.exists("Leave Type", leave_type):
+		return
+	doc = frappe.get_doc(
+		{
+			"doctype": "Leave Application",
+			"employee": emp,
+			"employee_name": employee_name,
+			"leave_type": leave_type,
+			"from_date": day,
+			"to_date": add_days(day, 1),
+			"status": status,
+			"posting_date": day,
+			"company": frappe.db.get_value("Employee", emp, "company"),
+			"description": "Demo leave",
+		}
+	)
+	doc.name = f"HR-LAP-DEMO-{emp}"
+	doc.docstatus = docstatus
+	doc.db_insert()

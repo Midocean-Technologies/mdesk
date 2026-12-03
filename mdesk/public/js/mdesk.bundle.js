@@ -11,6 +11,7 @@ mdesk.STATUS = {
 	Idle: { color: "orange", label: __("Idle") },
 	"On Break": { color: "blue", label: __("On break") },
 	Offline: { color: "red", label: __("Offline") },
+	"On Leave": { color: "purple", label: __("On leave") },
 	"Not Checked In": { color: "gray", label: __("Not checked in") },
 	"Checked Out": { color: "darkgrey", label: __("Checked out") },
 	Working: { color: "green", label: __("Working") },

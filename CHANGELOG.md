@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Leave on the Live Board:** employees on approved leave today (Frappe HR Leave Application)
+  show as **On leave** with the leave type and dates, with their own status chip; a leave applied
+  for today and not yet approved shows a *Leave applied · waiting for approval* line. Half-day
+  leave and leave taken while checked in show as a line without changing the status. Click the
+  line to open the Leave Application.
+
 ## 0.2.0 — Wayland, multi-use breaks, App Review (December 2026)
 
 - **Default shift:** new *Default shift (when none is assigned)* in mDesk Settings, used when an

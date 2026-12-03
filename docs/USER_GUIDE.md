@@ -88,9 +88,13 @@ Managers (role **mDesk Manager**) see the employees who report to them, at any l
 
 ![Live Board](images/live-board.jpg)
 
-- One card per person: status (**Active**, **Idle**, **On break**, **Offline**, **Not checked in**,
-  **Checked out**), check-in time, *Late*, time at work, current app or website, activity % and
-  productive %, and the latest screenshot.
+- One card per person: status (**Active**, **Idle**, **On break**, **Offline**, **On leave**,
+  **Not checked in**, **Checked out**), check-in time, *Late*, time at work, current app or
+  website, activity % and productive %, and the latest screenshot.
+- **Leave** (from Frappe HR Leave Applications covering today): approved leave → **On leave** with
+  the leave type and dates; applied but not yet approved → an orange *Leave applied · waiting for
+  approval* line (status unchanged); half-day leave, or leave while checked in → a line only. Click
+  the line to open the Leave Application.
 - Click a status chip to filter; filter by department; it refreshes every 30 seconds.
 - People appear once they have connected a computer; tick *Include people without a computer* to
   see everyone.

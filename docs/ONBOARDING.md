@@ -109,9 +109,15 @@ You see the employees who report to you (at any level).
 
 ![Live Board](images/onboarding/live-board.jpg)
 
-Each card: status (*Active, Idle, On break, Offline, Not checked in, Checked out*), check-in time,
-*Late*, time at work, current app, activity and productive %, latest screenshot. Click a status to
-filter, click a card to open the person's day.
+Each card: status (*Active, Idle, On break, Offline, On leave, Not checked in, Checked out*),
+check-in time, *Late*, time at work, current app, activity and productive %, latest screenshot.
+Click a status to filter, click a card to open the person's day.
+
+**Leave** comes from Frappe HR: approved leave for today shows **On leave** with the leave type and
+dates; leave someone applied for and is still waiting for approval shows an orange line. Click the
+line to open the Leave Application (to approve it, for example).
+
+![Leave on the Live Board](images/onboarding/live-board-leave.png)
 
 ### Day View — one person's day
 

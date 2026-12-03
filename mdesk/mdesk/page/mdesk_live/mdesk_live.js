@@ -63,7 +63,7 @@ class MDeskLiveBoard {
 
 	render() {
 		const { cards, counts } = this.data;
-		const order = ["Active", "Idle", "On Break", "Offline", "Not Checked In", "Checked Out"];
+		const order = ["Active", "Idle", "On Break", "Offline", "On Leave", "Not Checked In", "Checked Out"];
 		const $chips = this.$body.find(".mdesk-chips").empty();
 		const all = $(`<div class="mdesk-chip ${this.filter_status ? "" : "active"}"><b>${cards.length}</b> ${__("Everyone")}</div>`);
 		all.on("click", () => { this.filter_status = null; this.render(); });
@@ -100,9 +100,12 @@ class MDeskLiveBoard {
 			now = `<span class="mdesk-warn">${__("No signal from the computer since {0}", [mdesk.fmt.ago(c.last_seen)])}</span>`;
 		} else if (c.status === "Checked Out") {
 			now = `${__("Left at {0}", [mdesk.fmt.time(c.check_out)])}`;
+		} else if (c.status === "On Leave") {
+			now = `<span class="mdesk-leave-text">🌴 ${esc(c.leave.leave_type)}</span>`;
 		} else if (c.status === "Not Checked In") {
 			now = `<span class="text-muted">${c.device ? __("Not checked in yet") : __("No computer connected")}</span>`;
 		}
+		const leave = this.leave_badge(c);
 		const thumb = c.last_screenshot
 			? `<img class="mdesk-thumb" src="${esc(c.last_screenshot)}" alt="" loading="lazy">`
 			: `<div class="mdesk-thumb mdesk-thumb-empty">${__("No screenshot yet")}</div>`;
@@ -117,6 +120,7 @@ class MDeskLiveBoard {
 				${mdesk.pill(c.status)}
 			</div>
 			<div class="mdesk-now">${now}</div>
+			${leave}
 			${thumb}
 			<div class="mdesk-meters">
 				<div>${__("Activity")} ${mdesk.fmt.pct(c.activity_pct)}<div class="mdesk-meter activity"><span style="width:${Math.min(100, c.activity_pct || 0)}%"></span></div></div>
@@ -129,6 +133,24 @@ class MDeskLiveBoard {
 			</div>
 		</div>`);
 		$card.on("click", () => frappe.set_route("mdesk-day", { employee: c.employee }));
+		$card.find(".mdesk-leave a").on("click", (e) => {
+			e.stopPropagation();
+			frappe.set_route("Form", "Leave Application", c.leave.name);
+		});
 		return $card;
+	}
+
+	/** Approved or applied (waiting) leave covering today, from Frappe HR Leave Applications. */
+	leave_badge(c) {
+		const l = c.leave;
+		if (!l) return "";
+		const esc = mdesk.esc;
+		const fmt = (d) => moment(d).format("D MMM");
+		const range = l.from_date === l.to_date ? fmt(l.from_date) : `${fmt(l.from_date)} – ${fmt(l.to_date)}`;
+		let text;
+		if (l.approved && l.half_day) text = __("Half-day leave · {0}", [esc(l.leave_type)]);
+		else if (l.approved) text = __("On leave · {0}", [range]);
+		else text = __("Leave applied · {0} · {1} · waiting for approval", [esc(l.leave_type), range]);
+		return `<div class="mdesk-leave ${l.approved ? "approved" : "applied"}"><a>${text}</a></div>`;
 	}
 }

@@ -558,3 +558,31 @@
 	color: var(--mdesk-unproductive);
 	border-color: var(--mdesk-unproductive);
 }
+
+/* leave on the live board */
+.mdesk-leave {
+	font-size: var(--text-xs);
+	padding: 4px 8px;
+	border-radius: var(--border-radius);
+	margin-top: -4px;
+}
+
+.mdesk-leave a {
+	color: inherit;
+	cursor: pointer;
+}
+
+.mdesk-leave.approved {
+	background: rgba(139, 92, 246, 0.12);
+	color: var(--purple-600, #7c3aed);
+}
+
+.mdesk-leave.applied {
+	background: rgba(245, 158, 11, 0.14);
+	color: var(--orange-600, #c2410c);
+}
+
+.mdesk-leave-text {
+	color: var(--purple-600, #7c3aed);
+	font-weight: 500;
+}

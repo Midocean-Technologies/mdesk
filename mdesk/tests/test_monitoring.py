@@ -509,3 +509,67 @@ class TestAppReview(MonitoringBase):
 				"Notification Log", {"for_user": self.manager_user, "link": "/desk/mdesk-app-review"}
 			)
 		)
+
+
+class TestLiveBoardLeave(MonitoringBase):
+	def leave(self, employee, status, docstatus, from_date=None, to_date=None, half_day=0):
+		from frappe.utils import today
+
+		doc = frappe.get_doc(
+			{
+				"doctype": "Leave Application",
+				"employee": employee,
+				"leave_type": "Casual Leave",
+				"from_date": from_date or today(),
+				"to_date": to_date or today(),
+				"half_day": half_day,
+				"half_day_date": (from_date or today()) if half_day else None,
+				"status": status,
+				"posting_date": today(),
+				"company": frappe.db.get_value("Employee", employee, "company"),
+			}
+		)
+		doc.name = f"_T-LAP-{frappe.generate_hash(length=8)}"
+		doc.docstatus = docstatus
+		doc.db_insert()
+		return doc.name
+
+	def card(self, employee):
+		from mdesk.api import desk
+
+		return next(c for c in desk.live_board()["cards"] if c["employee"] == employee)
+
+	def test_approved_leave_shows_on_leave(self):
+		if not frappe.db.exists("Leave Type", "Casual Leave"):
+			frappe.get_doc({"doctype": "Leave Type", "leave_type_name": "Casual Leave"}).insert()
+		name = self.leave(self.employee, "Approved", 1)
+		card = self.card(self.employee)
+		self.assertEqual(card["status"], "On Leave")
+		self.assertEqual((card["leave"]["name"], card["leave"]["approved"]), (name, True))
+
+	def test_applied_leave_is_a_badge_not_a_status(self):
+		if not frappe.db.exists("Leave Type", "Casual Leave"):
+			frappe.get_doc({"doctype": "Leave Type", "leave_type_name": "Casual Leave"}).insert()
+		self.leave(self.employee, "Open", 0)
+		card = self.card(self.employee)
+		self.assertEqual(card["status"], "Not Checked In")
+		self.assertFalse(card["leave"]["approved"])
+
+	def test_half_day_rejected_and_other_days(self):
+		from frappe.utils import add_days, today
+
+		from mdesk.api.desk import leaves_on
+
+		if not frappe.db.exists("Leave Type", "Casual Leave"):
+			frappe.get_doc({"doctype": "Leave Type", "leave_type_name": "Casual Leave"}).insert()
+		other = make_employee("Leaver")
+		third = make_employee("Rejected")
+		make_device(other)
+		self.leave(self.employee, "Approved", 1, half_day=1)
+		self.leave(other, "Approved", 1, from_date=add_days(today(), 1), to_date=add_days(today(), 3))
+		self.leave(third, "Rejected", 1)
+		found = leaves_on([self.employee, other, third], frappe.utils.getdate(today()))
+		self.assertEqual(set(found), {self.employee})
+		self.assertTrue(found[self.employee]["half_day"])
+		# a half day off doesn't replace the status
+		self.assertEqual(self.card(self.employee)["status"], "Not Checked In")
